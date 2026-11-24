@@ -2,6 +2,14 @@
 
 Newest round first. Branch `messages-kotlin`; merge it into `ui-overhaul` after a round is closed here.
 
+## E6-WA R6 follow-ups (2026-11-24, owner decisions, done in R7 step 1)
+
+- Invite links from other apps: Messages has a plain intent filter for `https://chat.whatsapp.com/...` (VIEW,
+  BROWSABLE, no app-link verification), so Android asks whether Rosty or WhatsApp opens the link; Rosty shows the R6
+  join preview over the chat list.
+- **Later follow-up**: group communities in the chat list. For now a community shows on a group's info page only.
+- The invite link stays admin-only (as in R6).
+
 ## E6-WA R6 (2026-11-20): groups
 
 Plan and evidence: `_bmad-output/kotlin-ui/plans/e6wa-r6.md`. Group info page from the thread header (subject,

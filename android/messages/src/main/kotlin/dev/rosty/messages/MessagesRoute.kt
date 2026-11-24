@@ -306,11 +306,19 @@ fun messagesRouteFor(facts: IntentFacts): Pair<Tab, List<MessagesRoute>>? {
                 )
         }
 
+        // The join preview is a sheet over the chat list (see [inviteLinkOf]).
+        is ComposeRequest.JoinInvite -> {
+            ChatsTab to emptyList()
+        }
+
         null -> {
             null
         }
     }
 }
+
+/** E6-WA R7: the `chat.whatsapp.com` link an intent hands over, for the join preview sheet. */
+fun inviteLinkOf(facts: IntentFacts): String? = (facts.compose as? ComposeRequest.JoinInvite)?.link
 
 /** Reads the [IntentFacts] of [intent]. */
 fun IntentFacts.Companion.of(intent: Intent): IntentFacts =

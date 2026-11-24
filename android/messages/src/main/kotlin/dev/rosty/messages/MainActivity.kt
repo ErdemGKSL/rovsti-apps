@@ -4,16 +4,21 @@ import android.content.Intent
 import android.os.Bundle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import dev.rosty.design.overlay.OverlayController
 import dev.rosty.design.transition.Tab
 import dev.rosty.messages.notify.ThreadOpens
 import dev.rosty.messages.schedule.ScheduleNotices
+import dev.rosty.messages.wa.group.presentJoin
 import dev.rosty.people.ui.LocalAvatarResolver
 import dev.rosty.platform.PlatformEvents
 import dev.rosty.shell.NavSpec
 import dev.rosty.shell.RostyShellActivity
 import dev.rosty.shell.shellContainer
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 
 /**
@@ -24,6 +29,9 @@ import kotlinx.coroutines.launch
  */
 class MainActivity : RostyShellActivity<MessagesRoute>() {
     override val container: MessagesContainer get() = shellContainer() as MessagesContainer
+
+    /** E6-WA R7: a `chat.whatsapp.com` link handed over by another app, until its join preview is up. */
+    private val pendingInvite = MutableStateFlow<String?>(null)
 
     override val navSpec: NavSpec<MessagesRoute> = NavSpec(MessagesTabs, MessagesRoots, MessagesRoute.serializer())
 
@@ -41,6 +49,7 @@ class MainActivity : RostyShellActivity<MessagesRoute>() {
         // A notification tap for a conversation: if its page is up, it goes to the newest message.
         facts.threadTag?.takeIf { facts.messageId.isNullOrBlank() }?.let(ThreadOpens::opened)
         val route = messagesRouteFor(facts)
+        inviteLinkOf(facts)?.let { pendingInvite.value = it }
         // A link is used once: a rotation or a restart must not open the same conversation again.
         if (route != null) {
             intent.removeExtra(EXTRA_THREAD_TAG)
@@ -78,6 +87,12 @@ class MainActivity : RostyShellActivity<MessagesRoute>() {
         val overlays = remember { OverlayController() }
         CompositionLocalProvider(LocalAvatarResolver provides container.avatarResolver) {
             MessagesApp(container = container, navigator = navigator, overlays = overlays)
+            val invite by pendingInvite.collectAsState()
+            LaunchedEffect(invite) {
+                val link = invite ?: return@LaunchedEffect
+                pendingInvite.value = null
+                overlays.presentJoin(resources, container, link, navigator)
+            }
             // A scheduled message that could not be sent says so on whatever page is up (E6.10).
             ScheduleNotices(container, overlays) { navigator.push(it) }
         }

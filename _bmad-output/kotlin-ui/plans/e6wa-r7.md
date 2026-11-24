@@ -85,7 +85,7 @@ Library facts (whatsapp-rust 0.7.0 from crates.io, the version `Cargo.lock` pins
   audience (my contacts, my contacts except..., only share with...) and its lists are kept on the phone in `wa_sync`
   (last choice remembered, as WhatsApp does). The gateway builds the recipient list: "my contacts" are the
   address-book contacts WhatsApp synced to it (the `profiles` rows with a contact name, by number), minus or limited
-  by the lists the app sends. The rule (`rosty_core::wa_status::audience`) is shared and tested.
+  by the lists the app sends. The rule (`rosty_core::wa_account::status`) is shared and tested.
 - **Viewers kept by the gateway**: status read receipts for my updates go into a new table and purge with the
   update after 24 hours.
 - **Blocklist on the phone**: `wa_sync` keeps the last list fetched (`blocked`), so a thread knows at once whether to
@@ -95,12 +95,12 @@ Library facts (whatsapp-rust 0.7.0 from crates.io, the version `Cargo.lock` pins
   `wa_sync` (`account_settings`) so the thread header can apply "my last seen is Nobody, so I see nobody's".
 - **Expired media**: the gateway answers a failed download whose link expired with `not_found` and the new optional
   `reason: "media_expired"`; the app then asks `POST .../media/reupload`, which waits for the phone (30 s in the
-  library) and stores the new path. The state machine lives in `rosty_core::wa_media_retry`.
+  library) and stores the new path. The state machine lives in `rosty_core::wa_account::media_retry`.
 - **Older history**: the app pages the store, then the gateway, then asks the phone through the gateway
-  (`POST /v1/chats/{jid}/history`); the phone's answer arrives as `HistorySynced {sync_type: on_demand, chat}`; no
-  older message in the answer is the end of history. The cursor rules are `rosty_core::wa_history`.
-- **Search index**: an FTS5 table over the folded text (`rosty_core::wa_search::fold`, the contact search fold
-  extended), kept by triggers on `messages` that call a registered `rosty_fold()` function, so every insert, edit and
+  (`POST /v1/chats/{jid}/history`); the phone's answer arrives as the new event `HistoryAnswered {chat, older}`; no
+  older message in the answer is the end of history. The cursor rules are `rosty_core::wa_account::history`.
+- **Search index**: an FTS5 table over the folded text (`rosty_core::wa_account::search::fold`, the contact search
+  fold), kept by triggers on `messages` that call a registered `rosty_fold()` function, so every insert, edit and
   delete (also for everyone) updates it in the same transaction; existing rows are indexed after the migration in
   batches of 2000 (`wa_sync.search_index_step`, run by the sync worker in the background), and a search during the
   build says so. Terms without letters or digits (emoji) match the folded text by substring.
@@ -125,9 +125,9 @@ Library facts (whatsapp-rust 0.7.0 from crates.io, the version `Cargo.lock` pins
 - `ApiError.reason: Option<String>`; `media_expired` on a message media download whose link expired.
 - `POST /v1/messages/{message_id}/media/reupload?chat=` -> `MediaReuploaded {state: ok | not_found | failed |
   timeout}`.
-- `POST /v1/chats/{jid}/history {count}` -> `HistoryAsked {state: asked | no_anchor}`; `HistorySynced` gains `chat:
-  Option<String>` (the chat an on-demand answer was for) and `older: Option<u32>` (its messages older than the
-  anchor; 0 is the start).
+- `POST /v1/chats/{jid}/history {count}` -> `HistoryAsked {state: asked | no_anchor}`; the new event
+  `HistoryAnswered {chat, older, oldest_ms?}` when the phone answers (`older` of its messages are older than the
+  anchor; 0 is the start). Older apps skip an event kind they do not know (`rosty_wa_client` `events.rs`).
 - `GET /v1/search?q=&chat=&before_ms=&limit=` -> `SearchHits {hits: [SearchHit {chat, id, ts_ms, sender?, from_me,
   text}], more}`; at most 50 a page, terms folded as on the phone, newest first.
 - Gateway store **schema v14**: table `status_views`, column `statuses.recipients_json`. Only additions.
@@ -137,7 +137,7 @@ Library facts (whatsapp-rust 0.7.0 from crates.io, the version `Cargo.lock` pins
 | Step | What | Layers |
 |---|---|---|
 | 1 | R6 follow-ups (owner): the `chat.whatsapp.com` intent filter routed to the join preview (test); the status note on communities and the admin-only link. Own commits. | Messages, docs |
-| 2 | Domain rules in `rosty_core`: `wa_status` (expiry, the audience model and recipients, feed rules: blocked authors hidden, LID-only authors named), `wa_privacy` (categories, valid values, offered choices, the last-seen reciprocity), `wa_search` (Turkish fold with an index map, tokens and the FTS query, snippet and highlight ranges in UTF-16), `wa_history` (the older-history cursor: store, gateway, phone, timeout, end), `wa_media_retry` (the re-upload state machine with its timeout), `wa_account` (name and about limits). Unit tests. | `rosty_core` |
+| 2 | Domain rules in `rosty_core::wa_account`: `status` (expiry, the audience model and recipients, feed rules: blocked authors hidden, LID-only authors named), `privacy` (categories, valid values, offered choices, the last-seen reciprocity), `search` (Turkish fold with an index map, tokens and the FTS query, snippet and highlight ranges in UTF-16), `history` (the older-history cursor: store, gateway, phone, timeout, end), `media_retry` (the re-upload state machine with its timeout), `profile` (name and about limits). Unit tests. | `rosty_core` |
 | 3 | Wire and client: the routes and fields above in `rosty_wa_proto` (`account.rs`, `status.rs`, `api.rs`, `event.rs`), client calls; wire tests. | proto, client |
 | 4 | Gateway (own commit, not deployed): schema v14; status post, viewers (receipts stored), revoke, reply; blocklist; privacy; profile; expired media reason and re-upload; on-demand history with the anchor and the answer's chat; search over its store. Tests. | `services/wa_gateway` |
 | 5 | Device store `wa_sync` **v9**: `message_fts` (FTS5) with its row map and triggers, the batched build, `search` (global, one chat, ranges, paging, "still indexing"); `blocked`; `account_settings` (privacy, status audience); `chat_sync.phone_start` and `ask_ms` for the older-history cursor. Migration tests (v8 to v9 with rows), the 100k-row timing test, edited and deleted hits. | `rosty_app_core` |

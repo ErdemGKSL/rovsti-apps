@@ -128,6 +128,8 @@ pub mod unread_jump;
 pub mod vault;
 pub mod vcard;
 pub mod voice_player;
+/// The WhatsApp account and history: statuses, privacy, profile, search, older history, media re-upload (E6-WA R7).
+pub mod wa_account;
 /// WhatsApp message actions: edit, forward, mentions, link previews, message info, disappearing messages.
 pub mod wa_actions;
 /// WhatsApp groups: roles, members, notice lines, invite links, bulk results, communities (E6-WA R6).

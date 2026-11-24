@@ -981,6 +981,7 @@ pub(super) fn apply_event(
         | GatewayEvent::AccountChanged { .. }
         | GatewayEvent::Hello { .. }
         | GatewayEvent::GroupChanged { .. }
+        | GatewayEvent::HistoryAnswered { .. }
         | GatewayEvent::Scheduled(_)
         | GatewayEvent::StatusChanged { .. }
         | GatewayEvent::KeyRevoked => {}

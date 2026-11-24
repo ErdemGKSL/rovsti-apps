@@ -110,6 +110,14 @@ pub enum GatewayEvent {
     GroupChanged {
         jid: String,
     },
+    /// E6-WA R7: my phone answered a request for older messages of `chat` (`POST /v1/chats/{jid}/history`);
+    /// `older` of its messages are older than what the gateway had (0: the start of the chat). Older apps skip it.
+    HistoryAnswered {
+        chat: String,
+        older: u32,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        oldest_ms: Option<i64>,
+    },
     Call(CallUpdate),
     /// A scheduled text was added, sent or failed. Older clients skip it.
     Scheduled(ScheduledText),
@@ -536,6 +544,14 @@ mod tests {
         use crate::api::{HistoryState, HistoryStatus};
 
         let cases: Vec<(GatewayEvent, &str)> = vec![
+            (
+                GatewayEvent::HistoryAnswered {
+                    chat: "100000000001@s.whatsapp.net".into(),
+                    older: 0,
+                    oldest_ms: None,
+                },
+                r#"{"type":"history_answered","chat":"100000000001@s.whatsapp.net","older":0}"#,
+            ),
             (
                 GatewayEvent::Hello {
                     epoch: "9f2c41d07ab35e68".into(),

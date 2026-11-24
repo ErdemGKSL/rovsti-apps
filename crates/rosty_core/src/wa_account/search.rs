@@ -98,7 +98,7 @@ pub fn terms(query: &str) -> Vec<Term> {
     let mut out: Vec<Term> = Vec::new();
     let mut current = String::new();
     let mut kind = TermKind::Word;
-    let mut push = |text: &mut String, kind: TermKind, out: &mut Vec<Term>| {
+    let push = |text: &mut String, kind: TermKind, out: &mut Vec<Term>| {
         if !text.is_empty() {
             let cut: String = text.chars().take(MAX_TERM_CHARS).collect();
             if out.len() < MAX_TERMS && !out.iter().any(|t| t.text == cut) {

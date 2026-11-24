@@ -6,6 +6,7 @@
 //! in random bytes and timestamps, so the gateway, the client and the apps
 //! share one tested definition of the protocol.
 
+pub mod account;
 pub mod api;
 pub mod audio;
 pub mod call;
@@ -27,6 +28,12 @@ pub mod status;
 pub mod timeline;
 pub mod url;
 
+pub use account::{
+    AskHistory, Audience, AudienceMode, BlockedContact, HistoryAskState, HistoryAsked,
+    MAX_SEARCH_HITS, MAX_SEARCH_QUERY_BYTES, MAX_STATUS_MEDIA_BYTES, MediaReuploaded, PostKind,
+    PostStatus, PrivacyEntry, PrivacySettings, ProfileChange, REASON_MEDIA_EXPIRED, ReuploadState,
+    SearchHit, SearchHits, SearchQuery, SetBlocked, StatusPosted, StatusReply, StatusViewer,
+};
 pub use api::*;
 pub use call::{
     Arbitration, CallDirection, CallInput, CallMachine, CallPhase, EndReason, WaCallView,

@@ -26,6 +26,7 @@ import dev.rosty.design.theme.RostyTheme
 import dev.rosty.design.theme.Sizes
 import dev.rosty.design.theme.Spacing
 import dev.rosty.messages.ui.MessagesAvatar
+import dev.rosty.messages.wa.account.GatewaySearchRow
 
 /** The Messages section under the chats while searching (M7): a header, one row per hit, the count line. */
 internal fun LazyListScope.messagesSection(
@@ -33,7 +34,11 @@ internal fun LazyListScope.messagesSection(
     strings: InboxStrings,
     onAction: (InboxAction) -> Unit,
 ) {
-    if (section.hits.isEmpty()) return
+    if (section.hits.isEmpty() && !section.gatewayOffered) return
+    if (section.hits.isEmpty()) {
+        gatewayRow(section, onAction)
+        return
+    }
     item(key = "messages-header", contentType = "header") {
         SectionHeader(strings.messagesHeader, Modifier.testTag(InboxTags.MessagesHeader))
     }
@@ -56,6 +61,18 @@ internal fun LazyListScope.messagesSection(
             style = RostyTheme.type.footnote,
             color = RostyTheme.colors.labelSecondary,
         )
+    }
+    gatewayRow(section, onAction)
+}
+
+/** E6-WA R7: "Search on the gateway": the messages older than what this phone keeps. */
+private fun LazyListScope.gatewayRow(
+    section: MessagesSectionUi,
+    onAction: (InboxAction) -> Unit,
+) {
+    if (!section.gatewayOffered) return
+    item(key = "messages-gateway", contentType = "gateway") {
+        GatewaySearchRow(section.gatewayLoading, onSearch = { onAction(InboxAction.SearchGateway) })
     }
 }
 

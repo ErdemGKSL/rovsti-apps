@@ -35,13 +35,16 @@ import dev.rosty.shell.wa.WhatsAppVaultSettings
  * storage and data blocks.
  */
 @Composable
-fun WhatsAppSettingsEntry(container: MessagesContainer) {
+fun WhatsAppSettingsEntry(
+    container: MessagesContainer,
+    open: (dev.rosty.messages.MessagesRoute) -> Unit = {},
+) {
     WhatsAppVaultSettings(
         container = container,
         app = AppId.Messages,
         title = stringResource(R.string.tab_whatsapp),
         repo = UnlinkingWaRepository(container.wa) { container.waOffline },
-        linked = rememberWaSettingsBlocks(container),
+        linked = rememberWaSettingsBlocks(container, open),
     )
 }
 

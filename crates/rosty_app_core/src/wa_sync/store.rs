@@ -90,6 +90,7 @@ impl Store {
             return Err(Error::Invalid("the instance id is empty".into()));
         }
         conn.busy_timeout(std::time::Duration::from_secs(5))?;
+        schema::register_functions(&conn)?;
         schema::migrate(&mut conn)?;
         conn.execute(
             "INSERT OR IGNORE INTO sync_state (id, instance_id) VALUES (1, ?1)",

@@ -1,0 +1,10 @@
+{
+ "expect": {
+  "method": "POST",
+  "path": "/v1/profile",
+  "body": {
+   "type": "picture"
+  }
+ },
+ "status": 204
+}

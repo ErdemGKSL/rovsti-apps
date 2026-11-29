@@ -34,6 +34,28 @@ class ComposeRequestTest {
         assertNull(ComposeRequest.build(Intent.ACTION_SENDTO, "", "x", null, null, null))
     }
 
+    /** E6-WA R7: a `chat.whatsapp.com` link from another app is a join request, never an SMS to its path. */
+    @Test fun anInviteLinkOpensTheJoinPreview() {
+        val link = "https://chat.whatsapp.com/FakeInviteCode0001"
+        val view = Intent(Intent.ACTION_VIEW, android.net.Uri.parse(link))
+        assertEquals(ComposeRequest.JoinInvite(link), ComposeRequest.fromIntent(view))
+        val www = Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://www.chat.whatsapp.com/Abc"))
+        assertEquals(ComposeRequest.JoinInvite("https://www.chat.whatsapp.com/Abc"), ComposeRequest.fromIntent(www))
+        assertNull(
+            ComposeRequest.fromIntent(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://chat.whatsapp.com/"))),
+        )
+        assertNull(
+            ComposeRequest.fromIntent(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://example.org/Abc"))),
+        )
+        assertEquals(
+            ComposeRequest.New(listOf("+100000000001"), null),
+            ComposeRequest.fromIntent(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("sms:+100000000001"))),
+        )
+        val facts = IntentFacts(action = Intent.ACTION_VIEW, compose = ComposeRequest.JoinInvite(link))
+        assertEquals(link, inviteLinkOf(facts))
+        assertEquals(ChatsTab to emptyList<MessagesRoute>(), messagesRouteFor(facts))
+    }
+
     @Test fun aShareNeedsTextOrAStream() {
         assertEquals(
             ComposeRequest.Share(null, "content://x/1", "image/png"),

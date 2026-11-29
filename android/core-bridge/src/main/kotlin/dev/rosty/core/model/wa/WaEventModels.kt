@@ -166,6 +166,15 @@ sealed interface GatewayEvent {
         val jid: String,
     ) : GatewayEvent
 
+    /** E6-WA R7: my phone answered a request for older messages of [chat]; [older] 0 is the start of the chat. */
+    @Serializable
+    @SerialName("history_answered")
+    data class HistoryAnswered(
+        val chat: String,
+        val older: Int,
+        @SerialName("oldest_ms") @EncodeDefault(NEVER) val oldestMs: Long? = null,
+    ) : GatewayEvent
+
     @Serializable
     @SerialName("call")
     data class Call(

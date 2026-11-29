@@ -265,7 +265,11 @@ class WaOffline(
             sessionState.value = session
             changeBus.tryEmit(null)
             socket = scope.launch { run(session) }
-            expiry = scope.launch { expireLoop(store) }
+            expiry =
+                scope.launch {
+                    launch { indexLoop(store) }
+                    expireLoop(store)
+                }
             kickMedia(session)
         } else {
             // Same instance, another gateway handle (a new key, another URL): only the socket is reopened.
@@ -299,6 +303,18 @@ class WaOffline(
             val wait = (next - now()).coerceAtLeast(0L)
             val changed = withTimeoutOrNull(wait) { changes.first().let { true } }
             if (changed == null) fired = next
+        }
+    }
+
+    /**
+     * E6-WA R7: the rows stored before the search index existed are indexed in batches, one step at a time with
+     * yields in between, so the store stays free for reads (the search scans the recent chats until it is done).
+     */
+    private suspend fun indexLoop(store: WaSyncStore) {
+        while (true) {
+            val step = store.searchIndexStep().getOrNull() ?: return
+            if (step.done) return
+            kotlinx.coroutines.yield()
         }
     }
 

@@ -17,6 +17,7 @@ mod account;
 mod expiry;
 mod identity;
 mod merge;
+mod own;
 mod people;
 mod polls;
 mod rich;
@@ -28,6 +29,7 @@ pub use account::{
 pub use expiry::{ExpiredMessage, PURGE_BATCH};
 pub use identity::{IdentityPage, LearnedPair, MAX_IDENTITY_PAGE, NewPair};
 pub use merge::MergeReport;
+pub use own::{HistoryAnchor, SEARCH_SCAN_ROWS, SearchPage};
 pub use people::{
     BeginOutcome, CancelOutcome, JobChange, JobRow, LookupRow, NewJob, NumberMarks, NumberRow,
     PICTURED_FAILED, PICTURED_OK, PICTURED_TODO,
@@ -539,6 +541,22 @@ const MIGRATIONS: &[&str] = &[
     // it. Only a new nullable column: every row stays.
     "
     ALTER TABLE chat_settings ADD COLUMN left_ms INTEGER;
+    ",
+    // v14: the account and its history (E6-WA R7). Who viewed my status
+    // updates (`status_views`, gone with the update) and who an update posted
+    // through this gateway went to (`statuses.recipients_json`, so it can be
+    // deleted for the same people; NULL for updates posted elsewhere). Only a
+    // new table and a new nullable column: every row stays.
+    "
+    CREATE TABLE status_views (
+        instance_id TEXT NOT NULL REFERENCES instances(id) ON DELETE CASCADE,
+        status_id TEXT NOT NULL,
+        viewer TEXT NOT NULL,
+        viewer_alt TEXT,
+        viewed_ms INTEGER NOT NULL,
+        PRIMARY KEY (instance_id, status_id, viewer)
+    );
+    ALTER TABLE statuses ADD COLUMN recipients_json TEXT;
     ",
 ];
 
@@ -1695,6 +1713,7 @@ mod tests {
             "people_jobs",
             "people_job_numbers",
             "people_lookups",
+            "status_views",
         ] {
             assert!(tables.iter().any(|n| n == t), "missing {t}: {tables:?}");
         }
@@ -1893,6 +1912,69 @@ mod tests {
             .query_row("PRAGMA user_version", [], |r| r.get(0))
             .unwrap();
         assert_eq!(version, MIGRATIONS.len() as u32);
+    }
+
+    /// E6-WA R7: a v13 file gains `status_views` and `statuses.recipients_json`; its status rows stay and
+    /// read with no views.
+    #[tokio::test]
+    async fn v13_database_upgrades_to_v14_and_keeps_its_statuses() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("gateway.db");
+        {
+            let mut conn = Connection::open(&path).unwrap();
+            let tx = conn.transaction().unwrap();
+            for sql in &MIGRATIONS[..13] {
+                tx.execute_batch(sql).unwrap();
+            }
+            tx.execute_batch("PRAGMA user_version = 13").unwrap();
+            tx.execute(
+                "INSERT INTO instances (id, created_ms, state) VALUES ('old', 1, 'connected')",
+                [],
+            )
+            .unwrap();
+            tx.execute(
+                "INSERT INTO statuses (instance_id, id, author, participant, from_me, ts_ms, expires_ms, item_json)
+                 VALUES ('old', 'S1', '100000000001@s.whatsapp.net', '100000000001@s.whatsapp.net', 1, 10,
+                         9000000000000, '{\"id\":\"S1\",\"author\":\"100000000001@s.whatsapp.net\",\"timestamp_ms\":10}')",
+                [],
+            )
+            .unwrap();
+            tx.commit().unwrap();
+        }
+        let store = Store::open(&path).unwrap();
+        let old = InstanceId::new("old");
+        let items = store.statuses(old.clone(), 20).await.unwrap();
+        assert_eq!(items.len(), 1);
+        assert_eq!(
+            store.own_status_counts(old.clone()).await.unwrap(),
+            vec![("S1".into(), 0, false)]
+        );
+        assert!(
+            store
+                .status_recipients(old.clone(), "S1".into())
+                .await
+                .unwrap()
+                .is_none()
+        );
+        assert!(
+            store
+                .record_status_view(
+                    old.clone(),
+                    "S1".into(),
+                    "100000000002@s.whatsapp.net".into(),
+                    None,
+                    30
+                )
+                .await
+                .unwrap()
+        );
+        drop(store);
+        let conn = Connection::open(&path).unwrap();
+        let version: u32 = conn
+            .query_row("PRAGMA user_version", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(version, 14);
+        assert_eq!(MIGRATIONS.len(), 14);
     }
 
     fn history_chat(jid: &str, ids: std::ops::Range<i64>) -> HistoryChat {

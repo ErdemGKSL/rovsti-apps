@@ -736,6 +736,27 @@ Store schema **v13** adds `chat_settings.left_ms`. Only a new nullable column; a
 gateway refuses a v13 file, so back it up before the deploy (`sqlite3 gateway.db
 ".backup gateway-v12.db"`).
 
+### Account and history (E6-WA R7)
+
+| Request | Body | Notes |
+| --- | --- | --- |
+| `POST /v1/statuses` | `{kind: text \| image \| video, text?, background_argb?, font?, media_b64?, mime?, seconds?, thumbnail_b64?, audience: {mode: contacts \| except \| only, jids}}` | Posts an update of mine. Recipients: "my contacts" are the profiles with an address-book name (numbers WhatsApp synced), minus the listed people for `except`, only the listed people for `only` (listed LIDs matched to numbers through the learned pairs); never my own ids. Answers `{id, timestamp_ms, recipients}`. 400 for an empty or too long text (700), a missing, oversized (16 MiB) or mismatched file, `only` with no one, or nobody left to receive it. The update is stored as mine with its recipients (`statuses.recipients_json`) |
+| `GET /v1/statuses/{id}/viewers` | | Who viewed my update `[{jid, jid_alt?, viewed_ms}]`, newest first: every read (or played) receipt on `status@broadcast` is stored in `status_views`. 404 for an update that is not mine. `GET /v1/statuses` now gives my updates `views` and `revocable` |
+| `POST /v1/statuses/{id}/revoke` | | Deletes my update for the people it went to (only updates posted through this gateway) |
+| `POST /v1/statuses/reply` | `{id, text}` | A text in the author's 1:1 chat (the id the update came with, a LID chat for a LID-only author), quoting the update (`remote_jid: status@broadcast`). Answers `Sent` |
+| `GET /v1/blocklist` | | `[{jid, jid_alt?, blocked_ms?}]` as WhatsApp lists it now (by LID; `jid_alt` the number when the gateway learned it) |
+| `POST /v1/blocklist` | `{jid, block}` | Blocks or unblocks a person (a group member too); 400 for a group; 409 `conflict` when WhatsApp needs a LID-number pair the gateway does not know |
+| `GET /v1/privacy` | | `{settings: [{category, value}]}` in WhatsApp's words (`last`, `online`, `profile`, `status` (about), `groupadd`, `readreceipts`, ...) |
+| `POST /v1/privacy` | `{category, value}` | One of the six categories above with a value the library accepts, minus `contact_blacklist` (its list cannot be read or changed reliably); 400 otherwise |
+| `POST /v1/profile` | `{type: name, name}` \| `{type: about, about}` \| `{type: picture, jpeg_b64?}` | My name (1 to 25 characters, one line), about (up to 139, empty clears) or picture (a JPEG up to 1 MiB; none removes) |
+| `POST /v1/messages/{id}/media/reupload?chat=` | | Asks the sender's phone to upload expired media again (media retry receipt; the library waits 30 s). Answers `{state: ok \| not_found \| failed \| timeout}`; on `ok` the stored message points at the new path and `GET .../media` works again. A download whose link expired now answers 404 with `reason: "media_expired"` |
+| `POST /v1/chats/{jid}/history` | `{count}` | Asks my phone for `count` (1 to 200) messages older than the oldest stored one. Answers `{state: asked \| no_anchor}`. The phone answers later with an on-demand history chunk: it is stored like any other, then `history_answered {chat, older, oldest_ms?}` says how many messages are now older than the anchor (0: the start of the chat). Nothing reports an offline phone; requests are remembered in memory only |
+| `GET /v1/search?q=&chat=&before_ms=&limit=` | | Texts and captions with every term, newest first (`{hits: [{chat, id, ts_ms, sender?, from_me, text}], more}`, at most 50), folded as on the phone (`rosty_core::wa_account::search`: case, accents, Turkish letters; words match at a word start, emoji anywhere). A scan of at most 200 000 rows per page; deleted messages are left out |
+
+Store schema **v14** adds the `status_views` table and `statuses.recipients_json`. Only a
+new table and a nullable column; an older gateway refuses a v14 file, so back it up before
+the deploy (`sqlite3 gateway.db ".backup gateway-v13.db"`).
+
 ## Profiles and profile pictures
 
 `POST /v1/contacts/profiles` with `{"jids": [...], "refresh": false}` (1 to 50 user
@@ -926,9 +947,8 @@ Client: `statuses()`, `status_media(id)`, `status_thumbnail(id)`,
 `mark_status_viewed(&ids)`. The wire types and the viewer's pure model
 (`StatusPlayer`) are in `rosty_wa_proto::status`.
 
-Posting a status is not offered: whatsapp-rust's `client.status().send_text(...)` needs
-the list of recipients (the contacts allowed to see it), which the gateway does not
-keep.
+Posting (E6-WA R7): whatsapp-rust's `client.status()` sends need the list of recipients;
+the gateway builds it (see "Account and history" below).
 
 ### How Rosty Messages uses it
 

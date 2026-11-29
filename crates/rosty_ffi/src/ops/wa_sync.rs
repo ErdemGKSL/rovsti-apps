@@ -307,6 +307,69 @@ pub(super) const OPS: &[OpSpec] = &[
         group_read_cases
     ),
     op!(
+        "wa_sync.search",
+        SearchReq,
+        WithHandle<wa_sync::SearchPage>,
+        search,
+        search_cases
+    ),
+    op!(
+        "wa_sync.search_index_step",
+        IndexStepReq,
+        WithHandle<wa_sync::IndexStep>,
+        search_index_step,
+        index_step_cases
+    ),
+    op!(
+        "wa_sync.blocked_store",
+        BlockedStoreReq,
+        WithHandle<BlockedAns>,
+        blocked_store,
+        blocked_store_cases
+    ),
+    op!(
+        "wa_sync.blocked_set",
+        BlockedSetReq,
+        WithHandle<BlockedAns>,
+        blocked_set,
+        blocked_set_cases
+    ),
+    op!(
+        "wa_sync.blocked_read",
+        BlockedReadReq,
+        WithHandle<BlockedAns>,
+        blocked_read,
+        blocked_read_cases
+    ),
+    op!(
+        "wa_sync.setting_get",
+        SettingGetReq,
+        WithHandle<SettingAns>,
+        setting_get,
+        setting_get_cases
+    ),
+    op!(
+        "wa_sync.setting_set",
+        SettingSetReq,
+        WithHandle<SettingAns>,
+        setting_set,
+        setting_set_cases
+    ),
+    op!(
+        "wa_sync.history_read",
+        HistoryReadReq,
+        WithHandle<wa_sync::HistoryRead>,
+        history_read,
+        history_read_cases
+    ),
+    op!(
+        "wa_sync.history_asked",
+        HistoryAskedReq,
+        WithHandle<wa_sync::HistoryRead>,
+        history_asked,
+        history_asked_cases
+    ),
+    op!(
         "wa_sync.identity_resolve",
         ResolveReq,
         Option<ResolvedId>,
@@ -3203,7 +3266,8 @@ mod tests {
                     "limit": 1, "events": [], "chats": [], "messages": [], "text": "", "max_bytes": 0,
                     "seq": 0, "items": [], "network": "wifi", "new_pn": "x",
                     "action": {"kind": "send_text", "text": "x"}, "outcome": {"kind": "sent"}, "jid": "g",
-                    "group": {"jid": "g", "subject": "", "participants": []}});
+                    "group": {"jid": "g", "subject": "", "participants": []},
+                    "query": "", "key": "privacy", "blocked": [], "block": false});
                 // A download has other outcomes than a send.
                 if spec.name == "wa_sync.media_settle" {
                     request["outcome"] = json!({"kind": "cancelled"});
@@ -3295,4 +3359,292 @@ fn group_read_cases() -> Vec<Case> {
             json!({"handle": H, "jid": GROUP, "own": own, "limit": 100}),
         )),
     ]
+}
+
+// ---- the account and history (E6-WA R7)
+
+#[derive(Deserialize)]
+struct SearchReq {
+    handle: i64,
+    query: String,
+    /// One chat (any of its ids), or every chat.
+    #[serde(default)]
+    chat: Option<String>,
+    /// Older than this hit.
+    #[serde(default)]
+    before: Option<wa_sync::SearchBefore>,
+    #[serde(default = "search_limit")]
+    limit: u32,
+}
+
+fn search_limit() -> u32 {
+    50
+}
+
+fn search(req: SearchReq) -> Result<WithHandle<wa_sync::SearchPage>, FfiError> {
+    with(req.handle, |store| {
+        store.search(
+            &req.query,
+            req.chat.as_deref(),
+            req.before.as_ref(),
+            req.limit,
+        )
+    })
+    .map(|out| handled(req.handle, out))
+}
+
+/// Two texts with Turkish letters next to the sample store.
+fn search_events() -> Value {
+    json!({"handle": H, "events": [
+        event(20, text_msg(ALI, "S1", NOW - 900, false, "Işık yandı mı?"), "message"),
+        event(21, text_msg(ALI, "S2", NOW - 800, true, "ışıkları kapat 🎉"), "message"),
+    ]})
+}
+
+fn search_cases() -> Vec<Case> {
+    vec![
+        on_sample(Case::new(
+            json!({"handle": H, "query": "isik", "limit": 20}),
+        ))
+        .after("wa_sync.apply_events", search_events()),
+        on_sample(Case::named(
+            "chat",
+            json!({"handle": H, "query": "🎉", "chat": ALI, "limit": 20}),
+        ))
+        .after("wa_sync.apply_events", search_events()),
+        on_sample(Case::named(
+            "deleted",
+            json!({"handle": H, "query": "sileceğim", "limit": 20}),
+        )),
+    ]
+}
+
+#[derive(Deserialize)]
+struct IndexStepReq {
+    handle: i64,
+    #[serde(default = "index_batch")]
+    batch: u32,
+}
+
+fn index_batch() -> u32 {
+    wa_sync::INDEX_BATCH
+}
+
+fn search_index_step(req: IndexStepReq) -> Result<WithHandle<wa_sync::IndexStep>, FfiError> {
+    with(req.handle, |store| store.search_index_step(req.batch)).map(|out| handled(req.handle, out))
+}
+
+fn index_step_cases() -> Vec<Case> {
+    vec![on_sample(Case::new(json!({"handle": H, "batch": 100})))]
+}
+
+#[derive(Serialize)]
+struct BlockedAns {
+    blocked: Vec<rosty_wa_proto::BlockedContact>,
+}
+
+fn read_blocked(store: &mut Store) -> wa_sync::Result<BlockedAns> {
+    Ok(BlockedAns {
+        blocked: store.blocked_read()?,
+    })
+}
+
+#[derive(Deserialize)]
+struct BlockedStoreReq {
+    handle: i64,
+    /// What `wa.blocklist` answered.
+    blocked: Vec<rosty_wa_proto::BlockedContact>,
+}
+
+fn blocked_store(req: BlockedStoreReq) -> Result<WithHandle<BlockedAns>, FfiError> {
+    with(req.handle, |store| {
+        store.blocked_store(&req.blocked)?;
+        read_blocked(store)
+    })
+    .map(|out| handled(req.handle, out))
+}
+
+fn blocked_list() -> Value {
+    json!([{"jid": ALI_LID, "jid_alt": ALI, "blocked_ms": NOW - 1000}])
+}
+
+fn blocked_store_cases() -> Vec<Case> {
+    vec![on_store(Case::new(
+        json!({"handle": H, "blocked": blocked_list()}),
+    ))]
+}
+
+#[derive(Deserialize)]
+struct BlockedSetReq {
+    handle: i64,
+    jid: String,
+    #[serde(default)]
+    alt: Option<String>,
+    block: bool,
+    now_ms: i64,
+}
+
+fn blocked_set(req: BlockedSetReq) -> Result<WithHandle<BlockedAns>, FfiError> {
+    with(req.handle, |store| {
+        store.blocked_set(&req.jid, req.alt.as_deref(), req.block, req.now_ms)?;
+        read_blocked(store)
+    })
+    .map(|out| handled(req.handle, out))
+}
+
+fn blocked_set_cases() -> Vec<Case> {
+    vec![
+        on_store(Case::new(
+            json!({"handle": H, "jid": GROUP_MEMBER, "block": true, "now_ms": NOW}),
+        )),
+        on_store(Case::named(
+            "unblock",
+            json!({"handle": H, "jid": ALI, "alt": ALI_LID, "block": false, "now_ms": NOW}),
+        ))
+        .after(
+            "wa_sync.blocked_store",
+            json!({"handle": H, "blocked": blocked_list()}),
+        ),
+    ]
+}
+
+/// A member of the sample group the person blocks.
+const GROUP_MEMBER: &str = "777000000000004@lid";
+
+#[derive(Deserialize)]
+struct BlockedReadReq {
+    handle: i64,
+}
+
+fn blocked_read(req: BlockedReadReq) -> Result<WithHandle<BlockedAns>, FfiError> {
+    with(req.handle, read_blocked).map(|out| handled(req.handle, out))
+}
+
+fn blocked_read_cases() -> Vec<Case> {
+    vec![on_store(Case::new(json!({"handle": H}))).after(
+        "wa_sync.blocked_store",
+        json!({"handle": H, "blocked": blocked_list()}),
+    )]
+}
+
+#[derive(Serialize)]
+struct SettingAns {
+    key: String,
+    /// The value as JSON text; absent when none is kept.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    value: Option<String>,
+}
+
+/// The settings `wa_sync.setting_*` keep: the status audience and the privacy settings as read.
+fn check_setting_key(key: &str) -> Result<(), FfiError> {
+    if key == wa_sync::SETTING_AUDIENCE || key == wa_sync::SETTING_PRIVACY {
+        Ok(())
+    } else {
+        Err(FfiError::invalid(format!("unknown setting {key}")))
+    }
+}
+
+#[derive(Deserialize)]
+struct SettingGetReq {
+    handle: i64,
+    key: String,
+}
+
+fn setting_get(req: SettingGetReq) -> Result<WithHandle<SettingAns>, FfiError> {
+    check_setting_key(&req.key)?;
+    with(req.handle, |store| {
+        Ok(SettingAns {
+            value: store.setting(&req.key)?,
+            key: req.key.clone(),
+        })
+    })
+    .map(|out| handled(req.handle, out))
+}
+
+fn setting_get_cases() -> Vec<Case> {
+    vec![
+        on_store(Case::new(json!({"handle": H, "key": "status_audience"}))).after(
+            "wa_sync.setting_set",
+            json!({"handle": H, "key": "status_audience", "value": "{\"mode\":\"except\",\"jids\":[\"100000000001@s.whatsapp.net\"]}"}),
+        ),
+        on_store(Case::named("none", json!({"handle": H, "key": "privacy"}))),
+    ]
+}
+
+#[derive(Deserialize)]
+struct SettingSetReq {
+    handle: i64,
+    key: String,
+    /// JSON text; absent forgets the value.
+    #[serde(default)]
+    value: Option<String>,
+}
+
+fn setting_set(req: SettingSetReq) -> Result<WithHandle<SettingAns>, FfiError> {
+    check_setting_key(&req.key)?;
+    if let Some(value) = &req.value
+        && serde_json::from_str::<Value>(value).is_err()
+    {
+        return Err(FfiError::invalid("the value is not JSON".to_owned()));
+    }
+    with(req.handle, |store| {
+        store.set_setting(&req.key, req.value.as_deref())?;
+        Ok(SettingAns {
+            value: store.setting(&req.key)?,
+            key: req.key.clone(),
+        })
+    })
+    .map(|out| handled(req.handle, out))
+}
+
+fn setting_set_cases() -> Vec<Case> {
+    vec![
+        on_store(Case::new(json!({"handle": H, "key": "privacy",
+            "value": "[[\"last\",\"none\"]]"}))),
+        on_store(Case::named(
+            "unknown",
+            json!({"handle": H, "key": "theme", "value": "1"}),
+        )),
+    ]
+}
+
+#[derive(Deserialize)]
+struct HistoryReadReq {
+    handle: i64,
+    chat: String,
+}
+
+fn history_read(req: HistoryReadReq) -> Result<WithHandle<wa_sync::HistoryRead>, FfiError> {
+    with(req.handle, |store| store.history_read(&req.chat)).map(|out| handled(req.handle, out))
+}
+
+fn history_read_cases() -> Vec<Case> {
+    vec![
+        on_sample(Case::new(json!({"handle": H, "chat": ALI}))).after(
+            "wa_sync.apply_events",
+            json!({"handle": H, "events": [
+                event(30, json!({"chat": ALI, "older": 0}), "history_answered")]}),
+        ),
+    ]
+}
+
+#[derive(Deserialize)]
+struct HistoryAskedReq {
+    handle: i64,
+    chat: String,
+    now_ms: i64,
+}
+
+fn history_asked(req: HistoryAskedReq) -> Result<WithHandle<wa_sync::HistoryRead>, FfiError> {
+    with(req.handle, |store| {
+        store.history_asked(&req.chat, req.now_ms)?;
+        store.history_read(&req.chat)
+    })
+    .map(|out| handled(req.handle, out))
+}
+
+fn history_asked_cases() -> Vec<Case> {
+    vec![on_sample(Case::new(
+        json!({"handle": H, "chat": ALI, "now_ms": NOW}),
+    ))]
 }

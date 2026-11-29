@@ -234,6 +234,46 @@ object WaContracts : ContractModels {
                 "wa.group_can",
                 ok = listOf("super_admin"),
             )
+            // E6-WA R7: the account and history.
+            handleOp<dev.rosty.core.model.wa.PostStatus, dev.rosty.core.model.wa.StatusPosted>(
+                "wa.status_post",
+                err = listOf("nobody"),
+            )
+            handleOp<IdBody, dev.rosty.core.model.wa.StatusViewersAnswer>("wa.status_viewers")
+            handleOp<IdBody, Empty>("wa.status_revoke")
+            handleOp<dev.rosty.core.model.wa.StatusReply, Sent>("wa.status_reply")
+            handleOp<Empty, dev.rosty.core.model.wa.BlocklistAnswer>("wa.blocklist")
+            handleOp<dev.rosty.core.model.wa.SetBlocked, Empty>("wa.block", err = listOf("refused"))
+            handleOp<Empty, dev.rosty.core.model.wa.PrivacySettings>("wa.privacy")
+            handleOp<dev.rosty.core.model.wa.PrivacyEntry, Empty>("wa.privacy_set")
+            handleOp<dev.rosty.core.model.wa.ProfileChange, Empty>("wa.profile_set", ok = listOf("picture_removed"))
+            handleOp<dev.rosty.core.model.wa.ReuploadBody, dev.rosty.core.model.wa.MediaReuploaded>(
+                "wa.media_reupload",
+                ok = listOf("timeout"),
+            )
+            handleOp<dev.rosty.core.model.wa.HistoryAskBody, dev.rosty.core.model.wa.HistoryAsked>("wa.history_ask")
+            handleOp<dev.rosty.core.model.wa.GatewaySearchBody, dev.rosty.core.model.wa.GatewayHits>(
+                "wa.search_gateway",
+            )
+            op<dev.rosty.core.model.wa.PrivacyPageRequest, dev.rosty.core.model.wa.PrivacyPage>(
+                "wa.privacy_page",
+                ok = listOf("empty"),
+            )
+            op<dev.rosty.core.model.wa.StatusVisibleRequest, dev.rosty.core.model.wa.StatusVisibleAnswer>(
+                "wa.status_visible",
+            )
+            op<dev.rosty.core.model.wa.HistoryStepRequest, dev.rosty.core.model.wa.HistoryStepAnswer>(
+                "wa.history_step",
+                ok = listOf("silent", "start"),
+            )
+            op<dev.rosty.core.model.wa.MediaRetryStepRequest, dev.rosty.core.model.wa.MediaRetryStepAnswer>(
+                "wa.media_retry_step",
+                ok = listOf("timeout", "ok"),
+            )
+            op<dev.rosty.core.model.wa.AudienceCheckRequest, dev.rosty.core.model.wa.AudienceCheckAnswer>(
+                "wa.audience_check",
+                ok = listOf("nobody"),
+            )
             handleOp<StarMessage, Empty>("wa.star_message")
             handleOp<ChatAction, Empty>("wa.chat_action", ok = listOf("mute"))
             handleOp<PlaceCallBody, CallStarted>("wa.place_call", err = listOf("offline"))

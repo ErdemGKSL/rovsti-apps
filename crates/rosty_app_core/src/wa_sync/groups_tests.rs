@@ -350,7 +350,7 @@ fn a_version_seven_file_gains_the_group_tables_and_keeps_its_rows() {
         .unwrap();
     }
     let mut store = Store::open(&dir, "inst1").unwrap();
-    assert_eq!(store.opened().unwrap().schema_version, 8);
+    assert_eq!(store.opened().unwrap().schema_version, SCHEMA_VERSION);
     assert!(columns(&store.conn, "groups").contains(&"gone".to_owned()));
     assert!(columns(&store.conn, "group_members").contains(&"role".to_owned()));
     assert_eq!(store.chats(true).unwrap()[0].name.as_deref(), Some("Aile"));

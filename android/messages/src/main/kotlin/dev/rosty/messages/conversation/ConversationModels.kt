@@ -354,6 +354,8 @@ sealed interface ComposerMode {
     /** A thread that cannot take a reply (a sender like "BANK", a broadcast). */
     data class ReadOnly(
         val reason: String,
+        /** E6-WA R7: a tap does something ([ConversationActions.onComposerNotice]: "Tap to unblock"). */
+        val tappable: Boolean = false,
     ) : ComposerMode
 }
 

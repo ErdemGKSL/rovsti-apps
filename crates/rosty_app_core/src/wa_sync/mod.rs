@@ -73,6 +73,9 @@ mod query;
 #[cfg(test)]
 mod rich_tests;
 mod schema;
+pub mod search;
+#[cfg(test)]
+mod search_tests;
 mod store;
 #[cfg(test)]
 mod tests;
@@ -103,6 +106,10 @@ pub use outbox::{
 };
 pub use plan::{ChatCursor, FetchPage, Gap, SyncPlan, SyncState};
 pub use schema::SCHEMA_VERSION;
+pub use search::{
+    HistoryRead, INDEX_BATCH, IndexStep, MAX_HITS, SETTING_AUDIENCE, SETTING_PRIVACY, SearchBefore,
+    SearchHit, SearchPage,
+};
 pub use store::{Opened, Store, file_name};
 
 /// Why a store call failed.

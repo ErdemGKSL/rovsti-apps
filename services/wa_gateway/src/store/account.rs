@@ -22,6 +22,8 @@ pub const ACCOUNT_TABLES: &[&str] = &[
     "chat_settings",
     "profiles",
     "statuses",
+    // E6-WA R7: who viewed my status updates.
+    "status_views",
     "scheduled",
     "identity_pairs",
     // People sync v3: the job, its numbers and the lookup answers belong to the account that asked.
@@ -491,6 +493,11 @@ mod tests {
         conn.execute(
             "INSERT INTO receipts (instance_id, chat, id, participant, status)
              VALUES (?1, ?2, 'M1', ?2, 2)",
+            params![instance.as_str(), chat],
+        )
+        .unwrap();
+        conn.execute(
+            "INSERT INTO status_views (instance_id, status_id, viewer, viewed_ms) VALUES (?1, 'S1', ?2, 11)",
             params![instance.as_str(), chat],
         )
         .unwrap();

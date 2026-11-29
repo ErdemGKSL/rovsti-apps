@@ -76,6 +76,26 @@ pub mod routes {
     pub const STATUS_VIEWED: &str = "/v1/statuses/viewed";
     pub const STATUS_MEDIA: &str = "/v1/statuses/{id}/media";
     pub const STATUS_THUMBNAIL: &str = "/v1/statuses/{id}/thumbnail";
+    /// E6-WA R7: post an update of mine (`POST`, [`crate::PostStatus`]).
+    pub const STATUS_POST: &str = "/v1/statuses";
+    /// E6-WA R7: who viewed an update of mine (`GET`).
+    pub const STATUS_VIEWERS: &str = "/v1/statuses/{id}/viewers";
+    /// E6-WA R7: delete an update of mine for everyone (`POST`).
+    pub const STATUS_REVOKE: &str = "/v1/statuses/{id}/revoke";
+    /// E6-WA R7: reply to an update in the author's chat (`POST`, [`crate::StatusReply`]).
+    pub const STATUS_REPLY: &str = "/v1/statuses/reply";
+    /// E6-WA R7: the blocklist (`GET`), block or unblock (`POST`, [`crate::SetBlocked`]).
+    pub const BLOCKLIST: &str = "/v1/blocklist";
+    /// E6-WA R7: privacy settings (`GET`), change one (`POST`, [`crate::PrivacyEntry`]).
+    pub const PRIVACY: &str = "/v1/privacy";
+    /// E6-WA R7: change my profile (`POST`, [`crate::ProfileChange`]).
+    pub const PROFILE: &str = "/v1/profile";
+    /// E6-WA R7: have the sender's phone upload expired media again (`POST ?chat=`).
+    pub const MEDIA_REUPLOAD: &str = "/v1/messages/{message_id}/media/reupload";
+    /// E6-WA R7: ask my phone for older messages of a chat (`POST`, [`crate::AskHistory`]).
+    pub const CHAT_HISTORY: &str = "/v1/chats/{jid}/history";
+    /// E6-WA R7: search the gateway's store (`GET ?q=&chat=&before_ms=&limit=`).
+    pub const SEARCH: &str = "/v1/search";
     /// The LID and phone-number pairs the gateway learned, paged by
     /// `?since=<cursor>` ([`crate::IdentityMappings`]). Older gateways do not
     /// have it and answer 404.
@@ -627,6 +647,9 @@ pub struct ApiError {
     /// Rust name keeps `thiserror` from taking it for an error source).
     #[serde(rename = "source", default, skip_serializing_if = "Option::is_none")]
     pub limit_source: Option<LimitSource>,
+    /// Why, more precisely than the code (E6-WA R7: `media_expired`). Older gateways omit it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
 }
 
 /// Who refused a request for being too fast.
@@ -650,7 +673,15 @@ impl ApiError {
             message: message.into(),
             retry_after_ms: None,
             limit_source: None,
+            reason: None,
         }
+    }
+
+    /// The same error with a [`Self::reason`].
+    #[must_use]
+    pub fn with_reason(mut self, reason: impl Into<String>) -> Self {
+        self.reason = Some(reason.into());
+        self
     }
 
     /// A `rate_limited` error: wait `retry_after_ms`, the limit is `source`'s.

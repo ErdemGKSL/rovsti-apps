@@ -20,7 +20,27 @@ sealed interface ComposeRequest {
         val streamUris: List<String> = emptyList(),
     ) : ComposeRequest
 
+    /** E6-WA R7: a `https://chat.whatsapp.com/<code>` group invite opened from another app: the join preview. */
+    data class JoinInvite(
+        val link: String,
+    ) : ComposeRequest
+
     companion object {
+        /**
+         * The invite link a `VIEW` of `https://chat.whatsapp.com/<code>` (also `www.`) carries, given the URI's parts;
+         * null without a code. Rust's `wa.invite_find` reads the code itself when the sheet opens.
+         */
+        fun inviteLink(
+            scheme: String?,
+            host: String?,
+            path: String?,
+            uri: String,
+        ): String? {
+            if (!scheme.equals("https", ignoreCase = true)) return null
+            if (host?.lowercase()?.removePrefix("www.") != "chat.whatsapp.com") return null
+            return uri.takeIf { path.orEmpty().trim('/').isNotEmpty() }
+        }
+
         /** Recipients of `sms:+90555,+90556?body=hi` given its scheme-specific part; blanks dropped. */
         fun recipients(schemeSpecificPart: String?): List<String> {
             val head = schemeSpecificPart.orEmpty().substringBefore('?')
@@ -120,6 +140,10 @@ sealed interface ComposeRequest {
         /** Reads [intent] (null-safe). */
         fun fromIntent(intent: Intent?): ComposeRequest? {
             intent ?: return null
+            val data = intent.data
+            if (intent.action == Intent.ACTION_VIEW && data?.scheme.equals("https", ignoreCase = true)) {
+                return inviteLink(data?.scheme, data?.host, data?.path, data.toString())?.let(::JoinInvite)
+            }
             val stream =
                 try {
                     intent.getParcelableExtra(Intent.EXTRA_STREAM, android.net.Uri::class.java)?.toString()

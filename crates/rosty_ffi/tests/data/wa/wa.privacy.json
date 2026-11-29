@@ -1,0 +1,35 @@
+{
+ "expect": {
+  "method": "GET",
+  "path": "/v1/privacy"
+ },
+ "status": 200,
+ "body": {
+  "settings": [
+   {
+    "category": "last",
+    "value": "contacts"
+   },
+   {
+    "category": "online",
+    "value": "all"
+   },
+   {
+    "category": "profile",
+    "value": "contact_blacklist"
+   },
+   {
+    "category": "status",
+    "value": "contacts"
+   },
+   {
+    "category": "groupadd",
+    "value": "contacts"
+   },
+   {
+    "category": "readreceipts",
+    "value": "all"
+   }
+  ]
+ }
+}

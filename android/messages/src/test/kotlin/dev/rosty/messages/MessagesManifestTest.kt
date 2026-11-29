@@ -67,7 +67,7 @@ class MessagesManifestTest {
         assertEquals(gpui.component(".MainActivity").attributes["configChanges"], main.attributes["configChanges"])
         assertEquals(gpui.component(".MainActivity").filters.toSet(), main.filters.toSet() - sharesOf(main))
         // E6-WA R3: several photos or videos shared at once (to a WhatsApp chat's send preview).
-        val several = sharesOf(main).single()
+        val several = sharesOf(main).single { "android.intent.action.SEND_MULTIPLE" in it.actions }
         assertEquals(setOf("image/*", "video/*"), several.mimeTypes.toSet())
         val sendTo = main.filters.single { "android.intent.action.SENDTO" in it.actions }
         assertEquals(setOf("sms", "smsto", "mms", "mmsto"), sendTo.schemes)
@@ -145,9 +145,32 @@ class MessagesManifestTest {
         assertFalse("vulkan" in text)
     }
 
-    /** The SEND_MULTIPLE filters of [component], which the GPUI app did not have. */
+    /**
+     * The filters the GPUI app did not have: SEND_MULTIPLE (E6-WA R3) and the `chat.whatsapp.com` invite links
+     * (E6-WA R7).
+     */
     private fun sharesOf(component: MergedManifest.Component) =
-        component.filters.filter { "android.intent.action.SEND_MULTIPLE" in it.actions }.toSet()
+        component.filters
+            .filter { "android.intent.action.SEND_MULTIPLE" in it.actions || isInviteFilter(it) }
+            .toSet()
+
+    private fun isInviteFilter(filter: MergedManifest.IntentSpec) =
+        "android.intent.action.VIEW" in filter.actions && filter.schemes == setOf("https")
+
+    /**
+     * E6-WA R7: invite links from other apps. A plain BROWSABLE https filter for `chat.whatsapp.com` with no
+     * `autoVerify`, so Android lets the person choose between Rosty and WhatsApp.
+     */
+    @Test fun inviteLinksFromOtherAppsAreOfferedWithoutVerification() {
+        val invite = manifest.component("$pkg.MainActivity").filters.single(::isInviteFilter)
+        assertEquals(
+            setOf("android.intent.category.DEFAULT", "android.intent.category.BROWSABLE"),
+            invite.categories,
+        )
+        val text = manifestFile.readText()
+        assertTrue("android:host=\"chat.whatsapp.com\"" in text)
+        assertFalse("autoVerify" in text)
+    }
 
     /** Round 7c: "Lock now" in a sibling reaches this app even when it is not running, and only from a sibling. */
     @Test fun theLockAllReceiverIsExportedBehindTheSignaturePermission() {

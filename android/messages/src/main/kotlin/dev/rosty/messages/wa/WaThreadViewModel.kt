@@ -148,6 +148,9 @@ interface WaWords {
     /** What a bubble says about a file the gateway no longer has. */
     val gone: String get() = ""
 
+    /** E6-WA R7: the note of expired media asked again ([phase] `asking`, `gone`, `failed`, `timed_out`). */
+    fun retryNote(phase: String): String? = null
+
     /** A view-once message someone sent: only their phone and mine can open it (E6-WA R3). */
     val viewOnceOpenPhone: String get() = "View once message. Open it on your phone."
 
@@ -545,6 +548,8 @@ class WaThreadViewModel(
         }
         sources.media?.let { media ->
             viewModelScope.launch { media.busy.collect { publish() } }
+            // E6-WA R7: an expired file asked again from the sender's phone shows each phase.
+            viewModelScope.launch { media.retries.collect { publish() } }
         }
         sources.voice?.let { voice ->
             viewModelScope.launch {
@@ -1024,6 +1029,13 @@ class WaThreadViewModel(
         return sent
     }
 
+    /**
+     * E6-WA R7: false when my own last seen is hidden from everyone ("Nobody"): WhatsApp then shows me nobody's,
+     * and the header does not either.
+     */
+    @Volatile
+    var seesLastSeen: Boolean = true
+
     /** The header line of what the watch sees. */
     private suspend fun presenceText(line: HeaderPresence): String? {
         val group = chat?.isGroup ?: WaIds.isGroup(jid)
@@ -1051,6 +1063,7 @@ class WaThreadViewModel(
             }
 
             HeaderPresenceKind.LastSeen -> {
+                if (!seesLastSeen) return null
                 val at = line.atMs ?: return null
                 val now = sources.now()
                 val today = days.day(at) == days.day(now)
@@ -1144,13 +1157,17 @@ class WaThreadViewModel(
         val media = sources.media
         val queued = row.state in OUTBOX_STATES
         val local = row.mediaPath?.let(::File)?.takeIf { it.isFile }
-        val busy = state == BubbleState.Sending || media?.busy?.value?.contains(row.id) == true
+        val retryPhase = media?.retries?.value?.get(row.id)
+        val busy =
+            state == BubbleState.Sending || media?.busy?.value?.contains(row.id) == true || retryPhase == "asking"
         val meta = row.media
         val label = mediaLabel(row)
         val length = meta?.seconds?.let(::duration)
         val size = row.size?.takeIf { it > 0 }?.let(words::size)
         // The gateway no longer has the file: the bubble says so where it would say the size or the length.
-        val gone = words.gone.takeIf { local == null && row.mediaState == WaSyncMediaState.Gone && it.isNotEmpty() }
+        val gone =
+            retryPhase?.let(words::retryNote)
+                ?: words.gone.takeIf { local == null && row.mediaState == WaSyncMediaState.Gone && it.isNotEmpty() }
         return when (row.kind) {
             WaSyncKind.Sticker -> {
                 BubbleMedia(

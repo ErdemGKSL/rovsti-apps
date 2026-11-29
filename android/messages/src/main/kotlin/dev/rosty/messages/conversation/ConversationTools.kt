@@ -45,6 +45,15 @@ data class ToolsUi(
     val selected: ImmutableList<String>? = null,
 )
 
+/**
+ * E6-WA R7: find past the loaded bubbles. [search] names the newest stored match of a query older than a bubble
+ * (`id` and time, from the store's search index); [open] loads the thread down to it and reveals it.
+ */
+class DeeperFind(
+    val search: suspend (query: String, beforeMs: Long, beforeId: String) -> Pair<String, Long>?,
+    val open: (id: String, atMs: Long) -> Unit,
+)
+
 /** A file the export made: its name and text (Save as, or the share sheet). */
 data class ExportedChat(
     val fileName: String,
@@ -68,6 +77,13 @@ class ConversationTools(
     private var hits: List<Int> = emptyList()
     private var glow: Job? = null
 
+    /** E6-WA R7: find over the whole stored chat (WhatsApp); null: the loaded bubbles only. */
+    @Volatile
+    var deeper: DeeperFind? = null
+
+    /** The store had no older match for the query: Older stops at the oldest loaded hit. */
+    private var deeperDone = false
+
     /** Oldest first, the order of the core's indices. */
     private fun ordered(): List<BubbleUi> = bubbles().sortedBy { it.atMs }
 
@@ -90,6 +106,7 @@ class ConversationTools(
                     (chat.find(ChatFindRequest(list.map { it.text }, query)) as? Outcome.Ok)?.value?.hits.orEmpty()
                 }
             hits = found
+            deeperDone = false
             cursor(CursorAction.Start, null, query, list)
         }
     }
@@ -100,7 +117,38 @@ class ConversationTools(
 
     private fun step(action: CursorAction) {
         val find = ui.value.find ?: return
-        scope.launch { cursor(action, find.position, find.query, ordered()) }
+        val more = deeper
+        scope.launch {
+            val list = ordered()
+            // At the oldest loaded hit (or with none loaded), Older asks the store for one further back.
+            val atOldest = hits.isEmpty() || find.position == null || find.oldest
+            if (action == CursorAction.Older && more != null && atOldest && !deeperDone && find.query.isNotBlank()) {
+                val from = find.position?.let { hits.getOrNull(it) }?.let(list::getOrNull) ?: list.firstOrNull()
+                val next = from?.let { more.search(find.query, it.atMs, it.key) }
+                if (next != null) {
+                    more.open(next.first, next.second)
+                    return@launch
+                }
+                deeperDone = true
+            }
+            cursor(action, find.position, find.query, list)
+        }
+    }
+
+    /** E6-WA R7: a match found further back was loaded: the find bar takes it as its current hit. */
+    fun foundDeeper(key: String) {
+        val find = ui.value.find ?: return
+        scope.launch {
+            val list = ordered()
+            hits =
+                (chat.find(ChatFindRequest(list.map { it.text }, find.query)) as? Outcome.Ok)
+                    ?.value
+                    ?.hits
+                    .orEmpty()
+            val index = list.indexOfFirst { it.key == key }
+            val at = hits.indexOf(index).takeIf { it >= 0 }
+            ui.value = ui.value.copy(find = find.copy(position = at, count = hits.size, oldest = false))
+        }
     }
 
     private suspend fun cursor(
@@ -111,9 +159,10 @@ class ConversationTools(
     ) {
         val answer = (chat.findCursor(FindCursorRequest(hits, at, action)) as? Outcome.Ok)?.value
         val current = answer?.current?.let(list::getOrNull)
+        val oldest = answer?.oldest == true && (deeper == null || deeperDone)
         ui.value =
             ui.value.copy(
-                find = FindUi(query, answer?.at, hits.size, answer?.oldest == true),
+                find = FindUi(query, answer?.at, hits.size, oldest),
                 scrollTo = current?.key,
             )
         current?.let { glowOn(it.key) }

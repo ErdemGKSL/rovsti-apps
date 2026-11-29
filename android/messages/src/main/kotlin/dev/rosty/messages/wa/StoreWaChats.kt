@@ -98,6 +98,72 @@ class StoreWaChats(
         return out
     }
 
+    override suspend fun searchIndexed(query: String): List<SearchCandidate>? {
+        val session = offline.session.value ?: return null
+        val page = session.store.search(query, limit = INDEXED_HITS).getOrNull() ?: return null
+        if (page.indexing) return null
+        return candidatesOf(
+            session,
+            page.hits.map {
+                Hit(it.chat, it.id, it.ts, it.fromMe, it.sender, it.senderName, it.snippet.text)
+            },
+        )
+    }
+
+    override suspend fun searchGateway(query: String): List<SearchCandidate>? {
+        val session = offline.session.value ?: return null
+        val found =
+            remote
+                .searchGateway(
+                    dev.rosty.core.model.wa
+                        .GatewaySearchBody(query, limit = INDEXED_HITS),
+                ).getOrNull() ?: return null
+        return candidatesOf(
+            session,
+            found.hits.map { Hit(it.chat, it.id, it.ts, it.fromMe, it.sender, null, it.snippet.text) },
+        )
+    }
+
+    private class Hit(
+        val chat: String,
+        val id: String,
+        val ts: Long,
+        val fromMe: Boolean,
+        val sender: String?,
+        val senderName: String?,
+        val text: String,
+    )
+
+    private suspend fun candidatesOf(
+        session: WaSession,
+        hits: List<Hit>,
+    ): List<SearchCandidate> {
+        if (hits.isEmpty()) return emptyList()
+        val chats =
+            session.store
+                .chats(includeArchived = true)
+                .getOrNull()
+                .orEmpty()
+                .associateBy { it.jid }
+        return hits.map { h ->
+            val chat = chats[h.chat]
+            val group = chat?.isGroup ?: WaIds.isGroup(h.chat)
+            SearchCandidate(
+                chatKey = WaRekeys.tagOf(h.chat),
+                chatTitle = names.chatTitle(h.chat, chat),
+                messageId = h.id,
+                author =
+                    when {
+                        h.fromMe -> null
+                        group -> names.sender(h.sender, h.senderName)
+                        else -> h.senderName?.takeIf { it.isNotBlank() }
+                    },
+                text = h.text,
+                atMs = h.ts,
+            )
+        }
+    }
+
     override suspend fun act(
         jid: String,
         kind: ChatActionKind,
@@ -182,3 +248,6 @@ fun WaSyncMessage.toMeta(): MessageMeta =
 
 /** Whether I deleted this message myself (not "deleted for everyone" by its sender). */
 fun WaSyncMessage.deletedByMe(): Boolean = deleted && (deletedBy == DELETED_BY_ME || (deletedBy == null && fromMe))
+
+/** E6-WA R7: the index hits the inbox search reads (Rust ranks and cuts them). */
+private const val INDEXED_HITS = 100

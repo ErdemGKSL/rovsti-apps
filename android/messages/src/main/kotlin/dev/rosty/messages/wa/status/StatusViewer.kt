@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -59,6 +60,9 @@ import dev.rosty.design.theme.RostyTheme
 import dev.rosty.design.theme.Spacing
 import dev.rosty.messages.theme.StatusMetrics
 import dev.rosty.messages.ui.MessagesAvatar
+import dev.rosty.messages.viewer.PauseInBackground
+import dev.rosty.messages.viewer.VideoSurface
+import dev.rosty.messages.viewer.rememberVideoPlayers
 import kotlinx.collections.immutable.ImmutableList
 import java.io.File
 
@@ -76,6 +80,11 @@ class StatusViewerWords(
     val position: (Int, Int) -> String,
     /** "12 min ago" for an update's time. */
     val ago: (Long) -> String,
+    /** E6-WA R7: "Reply", "Viewed by 3 people", "Delete Update", "Loading the video…". */
+    val reply: String = "",
+    val viewedBy: (Int) -> String = { "" },
+    val delete: String = "",
+    val videoLoading: String = "",
 )
 
 /** What the viewer asks of the app. */
@@ -86,6 +95,12 @@ class StatusViewerActions(
     val onViewed: (StatusItem) -> Unit,
     /** "Message": open the chat with the author. */
     val onMessage: (jid: String) -> Unit,
+    /** E6-WA R7: "Reply" to someone's update (a sheet over the viewer); null: not offered. */
+    val onReply: ((StatusItem) -> Unit)? = null,
+    /** E6-WA R7: who viewed my update; null: not offered. */
+    val onViewers: ((StatusItem) -> Unit)? = null,
+    /** E6-WA R7: delete my update for everyone; null: not offered. */
+    val onDelete: ((StatusItem) -> Unit)? = null,
 )
 
 /** Opens the viewer on the updates of `people[start]`. */
@@ -107,7 +122,7 @@ internal fun firstUnseen(person: StatusPerson?): Int =
 /**
  * The full-screen Status viewer (E6.7, GPUI `status_ui`): the updates of one person after the other with a progress
  * bar each, then the next person. A tap on the right goes on, on the left back; holding pauses; a drag down or Back
- * closes. Each update is marked seen while it shows. Videos are not played here (as in the GPUI app).
+ * closes. Each update is marked seen while it shows. A video plays once it is downloaded (E6-WA R7).
  */
 class StatusViewerEntry(
     private val people: ImmutableList<StatusPerson>,
@@ -135,6 +150,16 @@ class StatusViewerEntry(
         val person = people[author]
         val item = person.items[index]
         LaunchedEffect(item.id) { if (!person.mine) actions.onViewed(item) }
+        // E6-WA R7: a video update shows for as long as it plays.
+        LaunchedEffect(item.id) {
+            val seconds = item.media?.seconds ?: 0
+            player.durationMs =
+                if (item.kind == StatusKind.Video && seconds > 0) {
+                    maxOf(seconds * MS_PER_SECOND, StatusPlayer.SHOW_MS)
+                } else {
+                    StatusPlayer.SHOW_MS
+                }
+        }
         LaunchedEffect(player) {
             var last = withFrameNanos { it }
             while (true) {
@@ -188,25 +213,67 @@ class StatusViewerEntry(
         ) {
             Body(item, words, actions)
             val caption = item.text?.takeIf { item.kind != StatusKind.Text && it.isNotBlank() }
-            val target = statusMessageTarget(person.author, person.mine || item.fromMe)
+            val mine = person.mine || item.fromMe
+            val target = statusMessageTarget(person.author, mine)
+            val viewers = actions.onViewers?.takeIf { mine && item.views != null }
+            val delete = actions.onDelete?.takeIf { mine && item.revocable }
+            val reply = actions.onReply?.takeIf { target != null }
             Column(
                 Modifier.align(Alignment.BottomCenter).fillMaxWidth(),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                if (target != null) {
-                    CapsuleButton(
-                        words.message,
-                        onClick = {
-                            close()
-                            actions.onMessage(target)
-                        },
-                        modifier =
-                            Modifier
-                                .padding(bottom = if (caption == null) StatusMetrics.MessageLift else Spacing.l)
-                                .then(if (caption == null) Modifier.navigationBarsPadding() else Modifier)
-                                .testTag(StatusTags.Message),
-                        icon = RostyIcons.Message,
-                    )
+                if (target != null || viewers != null || delete != null) {
+                    Row(
+                        Modifier
+                            .padding(bottom = if (caption == null) StatusMetrics.MessageLift else Spacing.l)
+                            .then(if (caption == null) Modifier.navigationBarsPadding() else Modifier),
+                        horizontalArrangement = Arrangement.spacedBy(Spacing.m),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        if (reply != null) {
+                            CapsuleButton(
+                                words.reply,
+                                onClick = {
+                                    player.paused = true
+                                    reply(item)
+                                },
+                                modifier = Modifier.testTag(StatusTags.Reply),
+                                icon = RostyIcons.Pencil,
+                            )
+                        }
+                        if (target != null) {
+                            CapsuleButton(
+                                words.message,
+                                onClick = {
+                                    close()
+                                    actions.onMessage(target)
+                                },
+                                modifier = Modifier.testTag(StatusTags.Message),
+                                icon = RostyIcons.Message,
+                            )
+                        }
+                        if (viewers != null) {
+                            CapsuleButton(
+                                words.viewedBy(item.views ?: 0),
+                                onClick = {
+                                    player.paused = true
+                                    viewers(item)
+                                },
+                                modifier = Modifier.testTag(StatusTags.Viewers),
+                            )
+                        }
+                        if (delete != null) {
+                            GlassIconButton(
+                                RostyIcons.Trash,
+                                words.delete,
+                                onClick = {
+                                    close()
+                                    delete(item)
+                                },
+                                modifier = Modifier.testTag(StatusTags.Delete),
+                            )
+                        }
+                    }
                 }
                 if (caption != null) {
                     RostyText(
@@ -333,9 +400,16 @@ private fun Body(
 
         StatusKind.Video -> {
             val picture by pictureOf(item, actions, full = false)
+            // E6-WA R7: the video itself plays here once it is downloaded, over its preview.
+            val video by produceState<File?>(null, item.id) { value = actions.picture(item, false) }
             val seconds = item.media?.seconds ?: 0
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Picture(picture.file)
+                val file = video
+                if (file != null) {
+                    StatusVideo(file)
+                    return@Box
+                }
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(Spacing.m),
@@ -348,7 +422,7 @@ private fun Body(
                         RostyIcon(RostyIcons.Camera, null, tint = Color.White, size = StatusMetrics.PlayGlyph)
                     }
                     Note(if (seconds > 0) words.videoLength(lengthOf(seconds)) else words.video)
-                    Note(words.videoNote)
+                    Note(words.videoLoading.ifEmpty { words.videoNote })
                 }
             }
         }
@@ -357,6 +431,17 @@ private fun Body(
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Note(words.unsupported) }
         }
     }
+}
+
+/** A video update: plays once with sound, from the start, while it is on screen. */
+@Composable
+private fun StatusVideo(file: File) {
+    val players = rememberVideoPlayers()
+    val player =
+        remember(file, players) { players.open(file, loop = false, muted = false, startMs = 0, autoplay = true) }
+    DisposableEffect(player) { onDispose { player.release() } }
+    PauseInBackground(player, resume = true)
+    VideoSurface(player, Modifier.fillMaxSize())
 }
 
 private data class Shown(
@@ -417,6 +502,7 @@ internal fun lengthOf(seconds: Int): String =
     )
 
 private const val NANOS_PER_MS = 1_000_000L
+private const val MS_PER_SECOND = 1_000L
 private const val SECONDS_PER_MINUTE = 60
 private const val HOLD_MS = 300L
 private const val SWIPE_CLOSE_SLOPS = 6f

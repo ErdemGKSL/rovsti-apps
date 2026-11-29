@@ -14,11 +14,13 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -42,12 +44,15 @@ import dev.rosty.design.transition.TabNavigator
 import dev.rosty.messages.MessagesContainer
 import dev.rosty.messages.MessagesRoute
 import dev.rosty.messages.R
+import dev.rosty.messages.compose.ChannelSwitch
 import dev.rosty.messages.compose.presentForward
 import dev.rosty.messages.conversation.BubbleState
 import dev.rosty.messages.conversation.BubbleUi
+import dev.rosty.messages.conversation.ComposerMode
 import dev.rosty.messages.conversation.ConversationActions
 import dev.rosty.messages.conversation.ConversationEffects
 import dev.rosty.messages.conversation.ConversationScreen
+import dev.rosty.messages.conversation.DeeperFind
 import dev.rosty.messages.conversation.MediaAnchors
 import dev.rosty.messages.conversation.bubblesOf
 import dev.rosty.messages.conversation.handlePill
@@ -67,6 +72,9 @@ import dev.rosty.messages.settings.findComponentActivity
 import dev.rosty.messages.settings.replies.rememberComposerExtras
 import dev.rosty.messages.starred.rememberMarkHost
 import dev.rosty.messages.ui.LocalWantAvatar
+import dev.rosty.messages.wa.account.HistoryTopRow
+import dev.rosty.messages.wa.account.PhoneHistory
+import dev.rosty.messages.wa.account.confirmBlock
 import dev.rosty.messages.wa.group.presentJoin
 import dev.rosty.messages.wa.rich.RichCard
 import dev.rosty.messages.wa.rich.rememberRichActions
@@ -77,6 +85,7 @@ import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
@@ -142,6 +151,15 @@ class ResourceWaWords(
     override fun size(bytes: Long) = sizeOf(bytes)
 
     override val gone = res.getString(R.string.wa_media_gone)
+
+    override fun retryNote(phase: String): String? =
+        when (phase) {
+            "asking" -> res.getString(R.string.wa_media_asking)
+            "gone" -> res.getString(R.string.wa_media_sender_gone)
+            "failed" -> res.getString(R.string.wa_media_failed)
+            "timed_out" -> res.getString(R.string.wa_media_timed_out)
+            else -> null
+        }
 
     override val viewOnceOpenPhone = res.getString(R.string.wa_view_once_open_phone)
 
@@ -438,7 +456,34 @@ fun WaThreadPage(
             title = { model.state.value.title },
         )
     // A search hit opened from the inbox: scroll to it and let it glow once it is loaded.
-    LaunchedEffect(model, host) { model.reveals.collect { host.tools.reveal(it) } }
+    LaunchedEffect(model, host) {
+        model.reveals.collect {
+            host.tools.reveal(it)
+            host.tools.foundDeeper(it)
+        }
+    }
+    // E6-WA R7: find reaches the whole stored chat through the store's search index.
+    DisposableEffect(model, host) {
+        host.tools.deeper =
+            DeeperFind(
+                search = { query, beforeMs, beforeId ->
+                    container.waOffline.session.value
+                        ?.store
+                        ?.search(
+                            query,
+                            model.chatJid.value,
+                            dev.rosty.core.model.wa
+                                .SearchBefore(beforeMs, beforeId),
+                            limit = 1,
+                        )?.getOrNull()
+                        ?.hits
+                        ?.firstOrNull()
+                        ?.let { it.id to it.ts }
+                },
+                open = { id, at -> model.reveal(id, at) },
+            )
+        onDispose { host.tools.deeper = null }
+    }
     // Once per page: coming back from a page pushed on top must not undo the place the reader kept.
     val revealed = rememberSaveable(route.reveal) { mutableStateOf(false) }
     LaunchedEffect(model, route.reveal) {
@@ -463,9 +508,33 @@ fun WaThreadPage(
                 ?.takeIf { !WaIds.isGroup(jid) }
     }
     TrackOpenConversation(tag)
+    // E6-WA R7: a person I blocked gets no composer (a tap unblocks); my hidden last seen hides theirs.
+    var blockTick by remember { mutableIntStateOf(0) }
+    val blocked by produceState(false, jid, blockTick) {
+        value = WaIds.isPerson(jid) && container.waAccount.isBlocked(jid, number)
+    }
+    LaunchedEffect(model) { model.seesLastSeen = container.waAccount.seesLastSeen() }
+    val history = rememberPhoneHistory(container, jid)
+    val historyRow by history.row.collectAsState()
+    val unblock = {
+        overlays.confirmBlock(res, container, jid, number, model.state.value.title, block = false) { blockTick++ }
+    }
     val reopen = remember(tag) { ThreadOpens.of(tag) }
     val schedule = rememberWaScheduleHost(container, overlays, jid, composer)
     val marks = rememberMarkHost(container, overlays, tag, rememberDayLabels()) { model.state.value.title }
+    val showHistory = state.loaded && !state.hasOlder && state.items.isNotEmpty()
+    val historyContent: @Composable () -> Unit = {
+        // Composed only once it scrolls into view: only then is the phone asked.
+        LaunchedEffect(history) { history.reachedEnd() }
+        LaunchedEffect(history, historyRow) {
+            while (historyRow == "asking") {
+                delay(HISTORY_TICK_MS)
+                history.tick()
+            }
+        }
+        LaunchedEffect(history) { container.waOffline.changes.collect { history.changed() } }
+        HistoryTopRow(historyRow, onRetry = { scope.launch { history.retry() } })
+    }
     val actions =
         remember(
             model,
@@ -479,6 +548,9 @@ fun WaThreadPage(
             number,
             recordActions,
             model.timer,
+            blocked,
+            history,
+            showHistory,
         ) {
             ConversationActions(
                 onBack = onBack,
@@ -488,6 +560,8 @@ fun WaThreadPage(
                     composer.setTextAndPlaceCursorAtEnd("")
                 },
                 onLoadOlder = model::loadOlder,
+                onComposerNotice = { if (blocked) unblock() },
+                historyRow = historyContent.takeIf { showHistory },
                 onBubbleTap = { bubble ->
                     when {
                         bubble.state == BubbleState.Failed -> model.retry(bubble.key)
@@ -562,7 +636,7 @@ fun WaThreadPage(
                                 number?.let { res.getString(R.string.tools_copy_number) to it },
                             ),
                         extra =
-                            listOf(
+                            listOfNotNull(
                                 MenuItem.Action(
                                     res.getString(
                                         R.string.wa_disappearing_current,
@@ -570,6 +644,35 @@ fun WaThreadPage(
                                     ),
                                     RostyIcons.Clock,
                                 ) { overlays.presentWaTimer(res, model) },
+                                // E6-WA R7: the same person by SMS (a chat with a phone number), the unsent text
+                                // carried over; this page is replaced, so Back returns to where it was opened from.
+                                // E6-WA R7: block or unblock the person (not in groups, broadcasts or status).
+                                MenuItem
+                                    .Action(
+                                        res.getString(if (blocked) R.string.wa_unblock else R.string.wa_block),
+                                        RostyIcons.Block,
+                                        destructive = !blocked,
+                                    ) {
+                                        overlays.confirmBlock(
+                                            res,
+                                            container,
+                                            jid,
+                                            number,
+                                            model.state.value.title,
+                                            block = !blocked,
+                                        ) { blockTick++ }
+                                    }.takeIf { WaIds.isPerson(jid) },
+                                number?.takeIf { ChannelSwitch.offersSms(jid, it) }?.let { pn ->
+                                    MenuItem.Action(res.getString(R.string.thread_switch_sms), RostyIcons.Sms) {
+                                        scope.launch {
+                                            val draft = composer.text.toString()
+                                            val target = container.channels.toSms(pn, draft)
+                                            composer.setTextAndPlaceCursorAtEnd("")
+                                            model.onDraft("")
+                                            navigator.replaceTop(target)
+                                        }
+                                    }
+                                },
                             ),
                     ),
                 onFindQuery = host.tools::setQuery,
@@ -618,7 +721,20 @@ fun WaThreadPage(
     Box(Modifier.fillMaxSize()) {
         CompositionLocalProvider(LocalWantAvatar provides container.avatars::want) {
             ConversationScreen(
-                state = marks.marked(state),
+                state =
+                    marks.marked(state).let {
+                        if (blocked) {
+                            it.copy(
+                                composer =
+                                    ComposerMode.ReadOnly(
+                                        res.getString(R.string.wa_blocked_composer),
+                                        tappable = true,
+                                    ),
+                            )
+                        } else {
+                            it
+                        }
+                    },
                 composer = composer,
                 listState = listState,
                 actions = actions,
@@ -646,6 +762,34 @@ fun WaThreadPage(
         batch?.let { WaBatchScreen(it, batchActions) { bytes -> Formatter.formatShortFileSize(context, bytes) } }
     }
 }
+
+/** E6-WA R7: how often an unanswered ask of my phone is checked against Rust's timeout. */
+private const val HISTORY_TICK_MS = 5_000L
+
+/** E6-WA R7: the phone-history helper of [jid]'s thread (the store and the gateway of the live session). */
+@Composable
+private fun rememberPhoneHistory(
+    container: MessagesContainer,
+    jid: String,
+): PhoneHistory =
+    remember(container, jid) {
+        PhoneHistory(
+            step = { container.waOps.historyStep(it).getOrNull() },
+            read = {
+                container.waOffline.session.value
+                    ?.store
+                    ?.historyRead(jid)
+                    ?.getOrNull()
+            },
+            noteAsked = { at ->
+                container.waOffline.session.value
+                    ?.store
+                    ?.historyAsked(jid, at)
+            },
+            ask = { container.waRemote.askHistory(jid) },
+            now = System::currentTimeMillis,
+        )
+    }
 
 /** A `chat.whatsapp.com` group invite (Rust's `wa.invite_find` reads the code when the sheet opens). */
 internal fun isInviteLink(url: String): Boolean =

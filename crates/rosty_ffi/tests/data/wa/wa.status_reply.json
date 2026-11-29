@@ -1,0 +1,15 @@
+{
+ "expect": {
+  "method": "POST",
+  "path": "/v1/statuses/reply",
+  "body": {
+   "id": "S9",
+   "text": "İyi tatiller"
+  }
+ },
+ "status": 200,
+ "body": {
+  "message_id": "3EB0R1",
+  "timestamp_ms": 1790000001000
+ }
+}

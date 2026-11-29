@@ -335,6 +335,7 @@ open class MessagesContainer(
                 ram = waDownloads.ram,
                 firstDelayMs = WaRequestBudget.BURST_WINDOW_MS,
                 gate = waGate,
+                visible = { waAccount.visible(it) },
             ).also { it.start() }
         }
 

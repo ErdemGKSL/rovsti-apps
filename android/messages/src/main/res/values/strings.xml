@@ -943,6 +943,11 @@
     <string name="wa_status_reply_sent">Reply sent</string>
     <string name="wa_status_delete">Delete Update</string>
     <string name="wa_status_video_loading">Loading the video…</string>
+    <string name="wa_status_new_update">New Update</string>
+    <string name="wa_status_reply_failed">The reply was not sent</string>
+    <string name="wa_status_delete_confirm">Delete this update for everyone?</string>
+    <string name="wa_status_deleted">Update deleted</string>
+    <string name="wa_status_delete_failed">The update was not deleted</string>
     <string name="wa_history_asking">Asking your phone for older messages…</string>
     <string name="wa_history_silent">Your phone didn\'t answer. It may be offline.</string>
     <string name="wa_history_start">This is the start of the chat.</string>

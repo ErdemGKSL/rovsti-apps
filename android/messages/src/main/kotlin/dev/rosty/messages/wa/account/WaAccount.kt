@@ -160,6 +160,33 @@ class WaAccount(
         return checked
     }
 
+    /**
+     * The status list without the updates of people I blocked, nor expired ones (Rust's `wa.status_visible`; a
+     * LID-only author is matched through the blocklist's other id). The list as it was when Rust cannot be asked.
+     */
+    suspend fun visible(list: dev.rosty.core.model.wa.StatusList): dev.rosty.core.model.wa.StatusList {
+        val blocked = store.blocked()
+        if (blocked.isEmpty() || list.authors.isEmpty()) return list
+        val items = list.authors.flatMap { a -> a.items.map { dev.rosty.core.model.wa.VisibleItem(a.author, timestampMs = it.timestampMs) } }
+        val shown =
+            ops
+                .statusVisible(dev.rosty.core.model.wa.StatusVisibleRequest(items, blocked, now()))
+                .getOrNull()
+                ?.shown
+                ?.takeIf { it.size == items.size } ?: return list
+        var at = 0
+        val authors =
+            list.authors.mapNotNull { a ->
+                val kept = a.items.filter { shown[at++] }
+                if (kept.isEmpty()) null else a.copy(items = kept)
+            }
+        return list.copy(authors = authors)
+    }
+
+    /** Posts an update to the audience last chosen; the update's id, or null when WhatsApp did not take it. */
+    suspend fun post(update: dev.rosty.core.model.wa.PostStatus): String? =
+        remote.postStatus(update.copy(audience = audience())).getOrNull()?.id
+
     private fun BlockedContact.matches(id: String) = same(jid, id) || same(jidAlt, id)
 
     private fun same(

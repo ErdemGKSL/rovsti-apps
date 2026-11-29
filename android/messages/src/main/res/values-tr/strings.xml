@@ -927,6 +927,11 @@
     <string name="wa_status_reply_sent">Yanıt gönderildi</string>
     <string name="wa_status_delete">Güncellemeyi Sil</string>
     <string name="wa_status_video_loading">Video yükleniyor…</string>
+    <string name="wa_status_new_update">Yeni Güncelleme</string>
+    <string name="wa_status_reply_failed">Yanıt gönderilemedi</string>
+    <string name="wa_status_delete_confirm">Bu güncelleme herkes için silinsin mi?</string>
+    <string name="wa_status_deleted">Güncelleme silindi</string>
+    <string name="wa_status_delete_failed">Güncelleme silinemedi</string>
     <string name="wa_history_asking">Daha eski mesajlar telefonunuzdan isteniyor…</string>
     <string name="wa_history_silent">Telefonunuz yanıt vermedi. Çevrimdışı olabilir.</string>
     <string name="wa_history_start">Sohbetin başı burası.</string>

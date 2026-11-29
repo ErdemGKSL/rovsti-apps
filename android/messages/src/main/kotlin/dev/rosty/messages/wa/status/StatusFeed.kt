@@ -55,6 +55,8 @@ class StatusFeed(
     private val firstDelayMs: Long = 0,
     /** Every Status request goes through it; null: unlimited (tests of other things). */
     private val gate: WaRequestGate? = null,
+    /** E6-WA R7: drops the updates the feed must not show (people I blocked); null: all of them. */
+    private val visible: (suspend (StatusList) -> StatusList)? = null,
 ) {
     /** The pictures in [ram] by file key. */
     private val held = java.util.concurrent.ConcurrentHashMap<String, File>()
@@ -104,7 +106,8 @@ class StatusFeed(
 
     /** Fetches the list again; what was seen here stays seen. */
     suspend fun reload() {
-        val fetched = keyed(request { remote.statuses() }.getOrNull() ?: return)
+        val fetched =
+            keyed(request { remote.statuses() }.getOrNull() ?: return).let { list -> visible?.invoke(list) ?: list }
         val known = synchronized(seen) { seen.toSet() }
         state.value = fetched.markViewed(known)
         flush()

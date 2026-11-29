@@ -28,4 +28,17 @@ object AccountMetrics {
 
     /** JPEG quality of my profile picture and status photos' previews. */
     const val PICTURE_QUALITY = 85
+
+    /** The colours a text update can sit on (WhatsApp's palette as `0xAARRGGBB`, as `rosty_core` lists them). */
+    val STATUS_BACKGROUNDS =
+        kotlinx.collections.immutable.persistentListOf(
+            0xFF1E6E4FL,
+            0xFF0B5394L,
+            0xFF7B1FA2L,
+            0xFFC2185BL,
+            0xFFE65100L,
+            0xFF5D4037L,
+            0xFF37474FL,
+            0xFF00838FL,
+        )
 }

@@ -44,6 +44,12 @@ object StatusTags {
     const val Close = "status-close"
     const val Message = "status-message"
 
+    /** E6-WA R7. */
+    const val Reply = "status-reply"
+    const val Viewers = "status-viewers"
+    const val Delete = "status-delete"
+    const val New = "status-new"
+
     fun person(author: String) = "status-person-$author"
 }
 
@@ -209,8 +215,25 @@ fun StatusPeople(
     words: StatusWords,
     onOpen: (StatusPerson) -> Unit,
     modifier: Modifier = Modifier,
+    /** E6-WA R7: "New Update" at the top; null: not offered. */
+    onNew: (() -> Unit)? = null,
+    newLabel: String = "",
 ) {
     Column(modifier.fillMaxWidth().verticalScroll(rememberScrollState()).testTag(StatusTags.Sheet)) {
+        if (onNew != null) {
+            ListRow(
+                title = newLabel,
+                modifier = Modifier.testTag(StatusTags.New),
+                leading = {
+                    dev.rosty.design.icons.RostyIcon(
+                        dev.rosty.design.icons.RostyIcons.Plus,
+                        null,
+                        tint = RostyTheme.colors.accent,
+                    )
+                },
+                onClick = onNew,
+            )
+        }
         if (state.people.isEmpty()) {
             RostyText(
                 words.empty,

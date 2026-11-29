@@ -1,5 +1,10 @@
 package dev.rosty.messages.wa
 
+import kotlinx.coroutines.launch
+import dev.rosty.messages.wa.account.confirmStatusDelete
+import dev.rosty.messages.wa.account.presentStatusViewers
+import dev.rosty.messages.wa.account.presentStatusReply
+import dev.rosty.messages.wa.account.presentStatusComposer
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -174,6 +179,10 @@ fun rememberStatusViewerWords(
             unsupported = res.getString(R.string.wa_status_unsupported),
             position = { at, count -> res.getString(R.string.wa_status_position, at, count) },
             ago = { words.ago(now(), it) },
+            reply = res.getString(R.string.wa_status_reply),
+            viewedBy = { res.getQuantityString(R.plurals.wa_status_viewers_count, it, it) },
+            delete = res.getString(R.string.wa_status_delete),
+            videoLoading = res.getString(R.string.wa_status_video_loading),
         )
     }
 }
@@ -284,12 +293,23 @@ private fun WhatsAppTabPage(
     val status by statusRow(container, statuses, statusWords)
     val viewerWords = rememberStatusViewerWords(statusWords, System::currentTimeMillis)
     val viewer =
-        remember(container, navigator) {
+        remember(container, navigator, overlays, res) {
+            val reload = { container.scope.launch { container.statusFeed.reload() } }
             StatusViewerActions(
                 picture = container.statusFeed::picture,
                 onViewed = { container.statusFeed.viewed(it.id) },
                 onMessage = { jid -> navigator.push(MessagesRoute.WaThread(jid)) },
+                // E6-WA R7: reply, who viewed mine, delete mine.
+                onReply = { overlays.presentStatusReply(res, container, it) },
+                onViewers = { item ->
+                    overlays.presentStatusViewers(res, container, item) { statusWords.ago(System.currentTimeMillis(), it) }
+                },
+                onDelete = { item -> overlays.confirmStatusDelete(res, container, item) { reload() } },
             )
+        }
+    val newUpdate =
+        remember(container, overlays, res) {
+            { overlays.presentStatusComposer(res, container) { container.scope.launch { container.statusFeed.reload() } } }
         }
     CompositionLocalProvider(LocalWantAvatar provides container.avatars::want) {
         InboxScreen(
@@ -304,7 +324,17 @@ private fun WhatsAppTabPage(
                     status = status,
                     statusTitle = statusWords.title,
                     offline = !online,
-                    onStatus = { presentStatus(overlays, status, statusWords, viewerWords, viewer) },
+                    onStatus = {
+                        presentStatus(
+                            overlays,
+                            status,
+                            statusWords,
+                            viewerWords,
+                            viewer,
+                            onNew = newUpdate,
+                            newLabel = res.getString(R.string.wa_status_new_update),
+                        )
+                    },
                     history = WaHistoryUi.of(history),
                 )
             },
@@ -377,12 +407,14 @@ fun presentStatus(
     words: StatusWords,
     viewerWords: StatusViewerWords,
     viewer: StatusViewerActions,
+    onNew: (() -> Unit)? = null,
+    newLabel: String = "",
 ) {
     // Only people with updates of their own play one after the other; mine is opened on its own.
     val others = status.people.filter { !it.mine }
     overlays.present(
         SheetEntry(title = words.title, detents = persistentListOf(Detent.Medium, Detent.Large)) { sheet ->
-            StatusPeople(status, words, onOpen = { person: StatusPerson ->
+            StatusPeople(status, words, onNew = onNew?.let { new -> { overlays.dismissAll(); new() } }, newLabel = newLabel, onOpen = { person: StatusPerson ->
                 overlays.dismissAll()
                 if (person.mine) {
                     overlays.showStatusViewer(persistentListOf(person), 0, viewerWords, viewer)

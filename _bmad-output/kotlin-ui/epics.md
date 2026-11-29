@@ -1735,6 +1735,11 @@ salmon "Delete" on blue-violet glass).
    iOS capsule thumb used by `IosToggle`.
 2. **Catalog "Over a backdrop", glass "Delete".** Red text on the purple-blue glass has low contrast. If the X.3 step 6
    sweep did not fix it, fix it here (destructive label over glass must reach 3:1 as bold text, like other glass labels).
+   **Step x4-s2 evidence (toggle probe passed, no `IosToggle` fix needed).** `testing/ToggleThumbProbe.kt` (`toggleThumbProbe`,
+   tags `IosToggleTags`) on the real backdrop path (API 35, default settings): in the Card Studio sheet
+   (`CardStudioToggleShapeTest`, light and dark) and in the catalog Controls page (`ControlsToggleShapeTest`) the thumb is
+   40x24 dp in a 64x28 dp track, centred, centre pixel white at rest. Goldens `contacts/x4-studio-toggle-{light,dark}` match
+   `catalog/e1.17-switch-off-on-light`: same capsule, white thumb. The earlier oval was the dimmed scrim, fixed in x4-s1.
 3. **Owner decisions (2026-11-18; the owner left them to us, chosen for the best everyday UX):**
    - Emergency and short codes (112, 155, 156, 110, 177, 911 and other numbers of 3 to 5 digits): no contact-name
      lookup. Show the number as dialled with the subtitle "Emergency" for emergency numbers (Android

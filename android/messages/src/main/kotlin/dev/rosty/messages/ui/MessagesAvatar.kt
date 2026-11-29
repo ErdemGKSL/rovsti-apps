@@ -55,5 +55,6 @@ fun MessagesAvatar(
         colorKey = avatar.colorKey,
         contentDescription = contentDescription,
         photoModel = avatar.waJid?.let(::WaAvatar),
+        group = avatar.group,
     )
 }

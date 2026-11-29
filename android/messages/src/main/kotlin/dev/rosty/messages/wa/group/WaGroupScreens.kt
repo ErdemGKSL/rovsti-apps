@@ -426,7 +426,10 @@ fun GroupResultsContent(
     onInvite: (ResultRowUi) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Column(modifier.fillMaxWidth().verticalScroll(rememberScrollState()).testTag(GroupTags.Results)) {
+    // docs/design/layout.md, Sheets: content starts 16 dp (Spacing.l) below the grabber area.
+    Column(
+        modifier.fillMaxWidth().padding(top = Spacing.l).verticalScroll(rememberScrollState()).testTag(GroupTags.Results),
+    ) {
         done?.let {
             RostyText(
                 it,
@@ -469,7 +472,7 @@ fun GroupLinkContent(
     modifier: Modifier = Modifier,
 ) {
     Column(
-        modifier.fillMaxWidth().padding(bottom = Spacing.l).testTag(GroupTags.LinkSheet),
+        modifier.fillMaxWidth().padding(top = Spacing.l, bottom = Spacing.l).testTag(GroupTags.LinkSheet),
         verticalArrangement = Arrangement.spacedBy(Spacing.s),
     ) {
         RostyText(
@@ -540,7 +543,7 @@ fun GroupPickerContent(
     subject: TextFieldState? = null,
 ) {
     Column(
-        modifier.fillMaxWidth().testTag(GroupTags.Picker),
+        modifier.fillMaxWidth().padding(top = Spacing.l).testTag(GroupTags.Picker),
         verticalArrangement = Arrangement.spacedBy(Spacing.s),
     ) {
         subject?.let {
@@ -609,7 +612,7 @@ fun GroupTextContent(
     modifier: Modifier = Modifier,
 ) {
     Column(
-        modifier.fillMaxWidth().padding(start = Spacing.gutter, end = Spacing.gutter, bottom = Spacing.l),
+        modifier.fillMaxWidth().padding(start = Spacing.gutter, top = Spacing.l, end = Spacing.gutter, bottom = Spacing.l),
         verticalArrangement = Arrangement.spacedBy(Spacing.m),
     ) {
         GlassTextField(field, hint, Modifier.fillMaxWidth(), maxLines = lines)
@@ -646,7 +649,7 @@ fun JoinPreviewContent(
     Column(
         modifier
             .fillMaxWidth()
-            .padding(start = Spacing.gutter, end = Spacing.gutter, bottom = Spacing.l)
+            .padding(start = Spacing.gutter, top = Spacing.l, end = Spacing.gutter, bottom = Spacing.l)
             .testTag(GroupTags.Join),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(Spacing.s),
@@ -720,7 +723,9 @@ fun GroupRequestsContent(
     modifier: Modifier = Modifier,
 ) {
     val reject = stringResource(R.string.wa_group_reject)
-    Column(modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = Spacing.l)) {
+    Column(
+        modifier.fillMaxWidth().padding(top = Spacing.l).verticalScroll(rememberScrollState()).padding(bottom = Spacing.l),
+    ) {
         if (rows != null && rows.isEmpty()) {
             RostyText(
                 stringResource(R.string.wa_group_requests_none),

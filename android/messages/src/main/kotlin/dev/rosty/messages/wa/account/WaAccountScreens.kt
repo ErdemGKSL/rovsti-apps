@@ -30,6 +30,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import dev.rosty.design.chrome.ScaffoldSpec
+import dev.rosty.design.chrome.ScreenLargeTitle
 import dev.rosty.design.chrome.ScreenLazyPage
 import dev.rosty.design.controls.CapsuleButton
 import dev.rosty.design.controls.CapsuleStyle
@@ -89,10 +90,16 @@ fun BlocklistScreen(
     onUnblock: (BlockedRowUi) -> Unit,
     onBack: () -> Unit,
 ) {
+    val title = stringResource(R.string.wa_blocked_title)
     ScreenLazyPage(
-        title = stringResource(R.string.wa_blocked_title),
+        title = title,
         onBack = onBack,
         modifier = Modifier.testTag(AccountTags.Blocklist),
+        largeTitle = {
+            // ScreenLazyPage leaves the status bar to the title block; the bar row belongs to the back button.
+            Spacer(Modifier.statusBarsPadding())
+            ScreenLargeTitle(title, top = ScaffoldSpec.BarHeight)
+        },
     ) {
         item(key = "list") {
             InsetGroupedSection(
@@ -151,10 +158,16 @@ fun PrivacyScreen(
     onBack: () -> Unit,
     loading: Boolean = false,
 ) {
+    val title = stringResource(R.string.wa_privacy_title)
     ScreenLazyPage(
-        title = stringResource(R.string.wa_privacy_title),
+        title = title,
         onBack = onBack,
         modifier = Modifier.testTag(AccountTags.Privacy),
+        largeTitle = {
+            // ScreenLazyPage leaves the status bar to the title block; the bar row belongs to the back button.
+            Spacer(Modifier.statusBarsPadding())
+            ScreenLargeTitle(title, top = ScaffoldSpec.BarHeight)
+        },
     ) {
         item(key = "who") {
             InsetGroupedSection(

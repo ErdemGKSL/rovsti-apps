@@ -5,6 +5,7 @@ import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
 import com.github.takahirom.roborazzi.RoborazziOptions
@@ -57,6 +58,7 @@ class SwitchMenuShotTest : ShotTest() {
                     },
                 sendLabel = "Send",
                 olderLabel = "Load Earlier",
+                labels = rememberToolLabels(),
             )
         }
     }
@@ -73,6 +75,9 @@ class SwitchMenuShotTest : ShotTest() {
                 down(center)
                 up()
             }
+            advance(600)
+            // The menu is open on its rows.
+            compose.onNodeWithText(res.getString(R.string.tools_find)).assertExists()
             advance(1_200)
             compose.onRoot().captureRoboImage(
                 filePath = "screenshots/$name-${if (dark) "dark" else "light"}.png",

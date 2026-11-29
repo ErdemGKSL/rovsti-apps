@@ -325,6 +325,9 @@ class WaR7ShotTest : ShotTest() {
 
     private fun sample() = ConversationSample.state(picture).copy(title = "Ada Lovelace", subtitle = null)
 
+    /** The start of a short chat: the history row sits above its first day, below the bar. */
+    private fun oldest() = sample().let { it.copy(items = it.items.drop(4).toImmutableList(), hasOlder = false) }
+
     @Test fun mediaAsksTheSendersPhone() =
         snap(
             "wa-r7-media-asking",
@@ -364,19 +367,19 @@ class WaR7ShotTest : ShotTest() {
     @Test fun historyIsAskedFromMyPhone() =
         snap(
             "wa-r7-history-asking",
-            thread(sample().copy(hasOlder = false), historyRow = { HistoryTopRow("asking", onRetry = {}) }),
+            thread(oldest(), historyRow = { HistoryTopRow("asking", onRetry = {}) }),
         )
 
     @Test fun theStartOfTheChat() =
         snap(
             "wa-r7-history-start",
-            thread(sample().copy(hasOlder = false), historyRow = { HistoryTopRow("start", onRetry = {}) }),
+            thread(oldest(), historyRow = { HistoryTopRow("start", onRetry = {}) }),
         )
 
     @Test fun myPhoneDidNotAnswer() =
         snap(
             "wa-r7-history-silent",
-            thread(sample().copy(hasOlder = false), historyRow = { HistoryTopRow("silent", onRetry = {}) }),
+            thread(oldest(), historyRow = { HistoryTopRow("silent", onRetry = {}) }),
         )
 
     @Test fun aBlockedPersonsComposer() =

@@ -7,6 +7,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -317,7 +318,8 @@ fun WaProfilePage(
     val context = LocalContext.current
     val overlays = LocalOverlay.current
     val scope = rememberCoroutineScope()
-    val status = (container.wa.linkState.value as? WaLinkState.Connected)?.status
+    val link by container.wa.linkState.collectAsState()
+    val status = (link as? WaLinkState.Connected)?.status
     var state by remember {
         mutableStateOf(
             ProfileUi(

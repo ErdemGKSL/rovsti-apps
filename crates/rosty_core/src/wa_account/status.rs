@@ -241,6 +241,7 @@ pub fn check_text(text: &str) -> Result<String, TextError> {
 }
 
 #[cfg(test)]
+#[allow(clippy::unwrap_used)]
 mod tests {
     use super::*;
     use crate::wa_identity::{NameInputs, NameTier, display_name};
@@ -277,12 +278,18 @@ mod tests {
             mode: AudienceMode::Except,
             jids: vec![B.into()],
         };
-        assert_eq!(recipients(&contacts, &except, &[ME], plain).unwrap(), vec![A, C]);
+        assert_eq!(
+            recipients(&contacts, &except, &[ME], plain).unwrap(),
+            vec![A, C]
+        );
         let only = Audience {
             mode: AudienceMode::Only,
             jids: vec![C.into(), A.into(), C.into()],
         };
-        assert_eq!(recipients(&contacts, &only, &[ME], plain).unwrap(), vec![A, C]);
+        assert_eq!(
+            recipients(&contacts, &only, &[ME], plain).unwrap(),
+            vec![A, C]
+        );
     }
 
     #[test]
@@ -319,7 +326,10 @@ mod tests {
             mode: AudienceMode::Except,
             jids: vec!["123-456@g.us".into()],
         };
-        assert!(matches!(group.normalized(), Err(AudienceError::NotAPerson { .. })));
+        assert!(matches!(
+            group.normalized(),
+            Err(AudienceError::NotAPerson { .. })
+        ));
         let everyone_out = Audience {
             mode: AudienceMode::Except,
             jids: vec![A.into()],
@@ -349,7 +359,14 @@ mod tests {
         assert!(feed_shows(A, None, false, now, now, &blocked));
         // Mine stay; expired ones go whoever posted them.
         assert!(feed_shows(B, None, true, now, now, &blocked));
-        assert!(!feed_shows(A, None, false, now - STATUS_LIFETIME_MS, now, &blocked));
+        assert!(!feed_shows(
+            A,
+            None,
+            false,
+            now - STATUS_LIFETIME_MS,
+            now,
+            &blocked
+        ));
     }
 
     #[test]
@@ -362,11 +379,17 @@ mod tests {
             },
             "WhatsApp user",
         );
-        assert_eq!((pushed.text.as_str(), pushed.tier), ("Deniz", NameTier::Push));
+        assert_eq!(
+            (pushed.text.as_str(), pushed.tier),
+            ("Deniz", NameTier::Push)
+        );
         let nothing = display_name(&NameInputs::default(), "WhatsApp user");
         assert_eq!(nothing.text, "WhatsApp user");
         assert_eq!(reply_chat("77700000000002:3@lid").as_deref(), Some(B_LID));
-        assert_eq!(reply_chat("100000000001:12@s.whatsapp.net").as_deref(), Some(A));
+        assert_eq!(
+            reply_chat("100000000001:12@s.whatsapp.net").as_deref(),
+            Some(A)
+        );
         assert_eq!(reply_chat("status@broadcast"), None);
         assert_eq!(reply_chat("123-456@g.us"), None);
     }
@@ -375,8 +398,14 @@ mod tests {
     fn text_updates_are_trimmed_and_bounded() {
         assert_eq!(check_text("  hi  ").as_deref(), Ok("hi"));
         assert_eq!(check_text(" \n"), Err(TextError::Empty));
-        assert_eq!(check_text(&"ş".repeat(MAX_TEXT_CHARS)).map(|t| t.chars().count()), Ok(700));
-        assert_eq!(check_text(&"ş".repeat(MAX_TEXT_CHARS + 1)), Err(TextError::TooLong));
+        assert_eq!(
+            check_text(&"ş".repeat(MAX_TEXT_CHARS)).map(|t| t.chars().count()),
+            Ok(700)
+        );
+        assert_eq!(
+            check_text(&"ş".repeat(MAX_TEXT_CHARS + 1)),
+            Err(TextError::TooLong)
+        );
     }
 
     #[test]

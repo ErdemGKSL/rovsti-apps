@@ -14,8 +14,8 @@ use rosty_wa_proto::meta::body_preview;
 use rosty_wa_proto::{
     ChatAction, ChatActionKind, ChatState, DeliveryStatus, EditMessage, ForwardMessage,
     GatewayEvent, GroupInfo, IdentitySource, InstanceState, InstanceStatus, LinkPreview,
-    LinkRequest, MarkRead, MessageBody, MessageMeta, Quoted, Reaction, RevokeMessage, SendReaction,
-    SendText, Sent, TypingState, WaMessage, WaUser, event::ReceiptKind,
+    LinkRequest, MarkRead, MessageBody, MessageMeta, PostKind, Quoted, Reaction, RevokeMessage,
+    SendReaction, SendText, Sent, TypingState, WaMessage, WaUser, event::ReceiptKind,
 };
 use whatsapp_rust::RevokeType;
 use whatsapp_rust::features::GroupMetadata;
@@ -37,8 +37,8 @@ use super::convert;
 use super::lid::{self, LidMap, Pair, Resolver};
 use super::{app_state, groups, history, media, picture, reaction, status};
 use crate::driver::{
-    DriverError, EventSink, MessageRef, PictureFetch, SendMedia, StatusReceipt, TimerChange,
-    WaDriver,
+    DriverError, EventSink, MessageRef, PictureFetch, ProfileEdit, ReuploadTarget, SendMedia,
+    StatusPost, StatusReceipt, StatusReplyOut, StatusSent, TimerChange, WaDriver,
 };
 use crate::now_ms;
 use crate::store::{
@@ -86,6 +86,21 @@ const RATE_LIMIT_CODE: u16 = 429;
 
 /// A failed contact query: WhatsApp's 429 becomes [`DriverError::RateLimited`]
 /// (with its `backoff` hint), everything else [`DriverError::Failed`].
+/// A failed download; a link WhatsApp's servers no longer serve (404 or 410,
+/// `whatsapp-rust` `download.rs`) is [`DriverError::MediaExpired`] (E6-WA R7).
+fn download_failed(e: whatsapp_rust::anyhow::Error) -> DriverError {
+    let expired = e.chain().any(|cause| {
+        cause
+            .downcast_ref::<whatsapp_rust::http::HttpStatusError>()
+            .is_some_and(|s| matches!(s.status, 404 | 410))
+    });
+    if expired {
+        DriverError::MediaExpired
+    } else {
+        failed(e)
+    }
+}
+
 fn contact_failed(e: ContactError) -> DriverError {
     match &e {
         ContactError::Iq(IqError::ServerError { code, backoff, .. })
@@ -1119,6 +1134,185 @@ impl WaRuntime {
     }
 }
 
+/// E6-WA R7: posting, replying to and re-uploading.
+impl WaRuntime {
+    async fn post_status_inner(
+        &self,
+        instance: &InstanceId,
+        post: StatusPost,
+    ) -> Result<StatusSent, DriverError> {
+        use whatsapp_rust::features::{StatusPrivacySetting, StatusSendOptions};
+        use whatsapp_rust::waproto::buffa::Enumeration as _;
+        use whatsapp_rust::waproto::whatsapp::message::extended_text_message::FontType;
+        let (client, _) = self.client_of(instance)?;
+        let recipients = post
+            .recipients
+            .iter()
+            .map(|j| convert::parse_jid(j))
+            .collect::<Result<Vec<_>, _>>()?;
+        let message = match post.kind {
+            PostKind::Text => wa::Message {
+                extended_text_message: MessageField::some(wa::message::ExtendedTextMessage {
+                    text: post.text.clone(),
+                    background_argb: Some(post.background_argb.unwrap_or(0xFF1E6E4F)),
+                    font: Some(
+                        post.font
+                            .and_then(|f| i32::try_from(f).ok())
+                            .and_then(FontType::from_i32)
+                            .unwrap_or(FontType::SYSTEM),
+                    ),
+                    ..Default::default()
+                }),
+                ..Default::default()
+            },
+            PostKind::Image | PostKind::Video => {
+                let kind = if post.kind == PostKind::Image {
+                    rosty_wa_proto::MediaKind::Image
+                } else {
+                    rosty_wa_proto::MediaKind::Video
+                };
+                let data = post.media.clone().unwrap_or_default();
+                let uploaded: media::Uploaded = client
+                    .upload(data, media::media_type(kind), UploadOptions::default())
+                    .await
+                    .map_err(failed)?
+                    .into();
+                let details = media::Details {
+                    seconds: post.seconds,
+                    thumbnail: post.thumbnail.as_deref(),
+                    ..Default::default()
+                };
+                media::build_message_with(
+                    kind,
+                    &uploaded,
+                    post.mime.as_deref().unwrap_or_default(),
+                    post.text.as_deref(),
+                    &details,
+                )
+            }
+        };
+        let raw = (post.kind != PostKind::Text).then(|| message.encode_to_vec());
+        let options = StatusSendOptions {
+            privacy: StatusPrivacySetting::Contacts,
+            ..Default::default()
+        };
+        let result = client
+            .status()
+            .send_raw(message, &recipients, options)
+            .await
+            .map_err(failed)?;
+        Ok(StatusSent {
+            id: result.message_id,
+            timestamp_ms: now_ms(),
+            raw_proto: raw,
+        })
+    }
+
+    async fn reply_status_inner(
+        &self,
+        instance: &InstanceId,
+        reply: StatusReplyOut,
+    ) -> Result<Sent, DriverError> {
+        let (client, sink) = self.client_of(instance)?;
+        let resolver = self.resolver_of(instance)?;
+        let to = convert::parse_jid(&reply.chat)?;
+        let out = Outgoing::new(&client, &resolver, &to).await;
+        let quoted = match &reply.quoted_raw {
+            Some(raw) => Some(media::decode(raw)?),
+            None => reply.quoted_text.as_ref().map(|t| wa::Message {
+                conversation: Some(t.clone()),
+                ..Default::default()
+            }),
+        };
+        let context = wa::ContextInfo {
+            stanza_id: Some(reply.status_id.clone()),
+            participant: Some(reply.participant.clone()),
+            remote_jid: Some(rosty_wa_proto::STATUS_BROADCAST.to_owned()),
+            quoted_message: match quoted {
+                Some(q) => MessageField::some(q),
+                None => MessageField::none(),
+            },
+            ..Default::default()
+        };
+        let message = wa::Message {
+            extended_text_message: MessageField::some(wa::message::ExtendedTextMessage {
+                text: Some(reply.text.clone()),
+                context_info: MessageField::some(context),
+                ..Default::default()
+            }),
+            ..Default::default()
+        };
+        let timer = sink.chat_timer(&out.chat).await;
+        let result = client
+            .send_message_with_options(to, message, send_options(timer))
+            .await
+            .map_err(failed)?;
+        let timestamp_ms = now_ms();
+        sink.emit_full(
+            out.message(
+                result.message_id.clone(),
+                timestamp_ms,
+                MessageBody::Text(reply.text),
+            ),
+            MessageExtras {
+                meta: MessageMeta {
+                    status: Some(DeliveryStatus::Sent),
+                    expires_s: timer,
+                    ..Default::default()
+                },
+                ..Default::default()
+            },
+        )
+        .await;
+        Ok(Sent {
+            message_id: result.message_id,
+            timestamp_ms,
+        })
+    }
+
+    async fn reupload_inner(
+        &self,
+        instance: &InstanceId,
+        target: ReuploadTarget,
+    ) -> Result<crate::driver::Reuploaded, DriverError> {
+        use rosty_wa_proto::ReuploadState;
+        use whatsapp_rust::features::{MediaRetryResult, MediaReuploadError, MediaReuploadRequest};
+        let (client, _) = self.client_of(instance)?;
+        let chat = convert::parse_jid(&target.chat)?;
+        let participant = target
+            .participant
+            .as_deref()
+            .map(convert::parse_jid)
+            .transpose()?;
+        let mut message = media::decode(&target.raw_proto)?;
+        let key = media::media_key(&message)
+            .ok_or_else(|| DriverError::BadRequest("the message has no media key".into()))?;
+        let asked = client
+            .media_reupload()
+            .request(&MediaReuploadRequest {
+                msg_id: &target.id,
+                chat_jid: &chat,
+                media_key: &key,
+                is_from_me: target.from_me,
+                participant: participant.as_ref(),
+            })
+            .await;
+        match asked {
+            Ok(MediaRetryResult::Success { direct_path }) => {
+                if !media::set_direct_path(&mut message, &direct_path) {
+                    return Ok((ReuploadState::Failed, None));
+                }
+                Ok((ReuploadState::Ok, Some(message.encode_to_vec())))
+            }
+            Ok(MediaRetryResult::NotFound) => Ok((ReuploadState::NotFound, None)),
+            Ok(_) => Ok((ReuploadState::Failed, None)),
+            Err(MediaReuploadError::Timeout) => Ok((ReuploadState::Timeout, None)),
+            Err(MediaReuploadError::InvalidRequest(msg)) => Err(DriverError::BadRequest(msg)),
+            Err(e) => Err(failed(e)),
+        }
+    }
+}
+
 /// The send options of a message into a chat whose timer is `timer`.
 fn send_options(timer: Option<u32>) -> SendOptions {
     match timer.filter(|t| *t > 0) {
@@ -1305,6 +1499,20 @@ async fn on_receipt(sink: &EventSink, resolver: &Resolver, receipt: &Receipt) {
                 ids,
                 kind: ReceiptKind::Read,
             });
+        }
+        return;
+    }
+    // A read receipt on `status@broadcast` is someone viewing an update of mine (E6-WA R7).
+    if source.chat.is_status_broadcast() {
+        if matches!(receipt.r#type, ReceiptType::Read | ReceiptType::Played) {
+            let (viewer, viewer_alt) = resolver
+                .resolve_with_alt(&source.sender, source.sender_alt.as_ref())
+                .await;
+            let viewer = viewer.to_non_ad().to_string();
+            for id in &ids {
+                sink.status_viewed(id, &viewer, viewer_alt.as_deref(), at_ms)
+                    .await;
+            }
         }
         return;
     }
@@ -1788,7 +1996,10 @@ impl WaDriver for WaRuntime {
             let message = media::decode(&raw_proto)?;
             let found = media::media_of(&message)
                 .ok_or_else(|| DriverError::BadRequest("the message has no media".to_owned()))?;
-            client.download(found.downloadable()).await.map_err(failed)
+            client
+                .download(found.downloadable())
+                .await
+                .map_err(download_failed)
         })
     }
 
@@ -2189,6 +2400,195 @@ impl WaDriver for WaRuntime {
     /// whatsapp-rust sends a status read to `status@broadcast` with the
     /// author as `participant` (and adds the author's number when it is a
     /// LID), like WhatsApp Web.
+    fn post_status(
+        &self,
+        instance: &InstanceId,
+        post: StatusPost,
+    ) -> BoxFuture<'_, Result<StatusSent, DriverError>> {
+        let instance = instance.clone();
+        Box::pin(async move { self.post_status_inner(&instance, post).await })
+    }
+
+    fn revoke_status(
+        &self,
+        instance: &InstanceId,
+        id: String,
+        recipients: Vec<String>,
+    ) -> BoxFuture<'_, Result<(), DriverError>> {
+        let instance = instance.clone();
+        Box::pin(async move {
+            let (client, _) = self.client_of(&instance)?;
+            let recipients = recipients
+                .iter()
+                .map(|j| convert::parse_jid(j))
+                .collect::<Result<Vec<_>, _>>()?;
+            client
+                .status()
+                .revoke(id, &recipients, Default::default())
+                .await
+                .map_err(failed)?;
+            Ok(())
+        })
+    }
+
+    fn reply_status(
+        &self,
+        instance: &InstanceId,
+        reply: StatusReplyOut,
+    ) -> BoxFuture<'_, Result<Sent, DriverError>> {
+        let instance = instance.clone();
+        Box::pin(async move { self.reply_status_inner(&instance, reply).await })
+    }
+
+    fn blocklist(
+        &self,
+        instance: &InstanceId,
+    ) -> BoxFuture<'_, Result<Vec<rosty_wa_proto::BlockedContact>, DriverError>> {
+        let instance = instance.clone();
+        Box::pin(async move {
+            let (client, _) = self.client_of(&instance)?;
+            let list = client.blocking().get_blocklist().await.map_err(failed)?;
+            Ok(list
+                .into_iter()
+                .map(|e| rosty_wa_proto::BlockedContact {
+                    jid: e.jid.to_non_ad().to_string(),
+                    jid_alt: None,
+                    blocked_ms: e
+                        .timestamp
+                        .and_then(|t| i64::try_from(t).ok())
+                        .map(|t| t.saturating_mul(1000)),
+                })
+                .collect())
+        })
+    }
+
+    fn set_blocked(
+        &self,
+        instance: &InstanceId,
+        jid: String,
+        block: bool,
+    ) -> BoxFuture<'_, Result<(), DriverError>> {
+        let instance = instance.clone();
+        Box::pin(async move {
+            let (client, _) = self.client_of(&instance)?;
+            let target = convert::parse_jid(&jid)?;
+            let blocking = client.blocking();
+            let done = if block {
+                blocking.block(&target).await
+            } else {
+                blocking.unblock(&target).await
+            };
+            done.map_err(|e| match e {
+                // No LID pair is known for the number: WhatsApp needs both.
+                whatsapp_rust::features::BlockingError::InvalidJid(msg) => {
+                    DriverError::Refused(msg)
+                }
+                other => failed(other),
+            })
+        })
+    }
+
+    fn privacy(
+        &self,
+        instance: &InstanceId,
+    ) -> BoxFuture<'_, Result<Vec<rosty_wa_proto::PrivacyEntry>, DriverError>> {
+        let instance = instance.clone();
+        Box::pin(async move {
+            let (client, _) = self.client_of(&instance)?;
+            let got = client.fetch_privacy_settings().await.map_err(failed)?;
+            Ok(got
+                .settings
+                .into_iter()
+                .map(|s| rosty_wa_proto::PrivacyEntry {
+                    category: s.category.as_str().to_owned(),
+                    value: s.value.as_str().to_owned(),
+                })
+                .collect())
+        })
+    }
+
+    fn set_privacy(
+        &self,
+        instance: &InstanceId,
+        entry: rosty_wa_proto::PrivacyEntry,
+    ) -> BoxFuture<'_, Result<(), DriverError>> {
+        use whatsapp_rust::wacore::iq::privacy::{PrivacyCategory, PrivacyValue};
+        let instance = instance.clone();
+        Box::pin(async move {
+            let (client, _) = self.client_of(&instance)?;
+            let category = PrivacyCategory::from(entry.category.as_str());
+            let value = PrivacyValue::from(entry.value.as_str());
+            if !category.is_valid_value(&value) {
+                return Err(DriverError::BadRequest("not a valid privacy value".into()));
+            }
+            client
+                .set_privacy_setting(category, value)
+                .await
+                .map_err(failed)?;
+            Ok(())
+        })
+    }
+
+    fn set_profile(
+        &self,
+        instance: &InstanceId,
+        edit: ProfileEdit,
+    ) -> BoxFuture<'_, Result<(), DriverError>> {
+        let instance = instance.clone();
+        Box::pin(async move {
+            let (client, _) = self.client_of(&instance)?;
+            let profile = client.profile();
+            match edit {
+                ProfileEdit::Name(name) => profile.set_push_name(&name).await.map_err(failed),
+                ProfileEdit::About(about) => profile.set_status_text(&about).await.map_err(failed),
+                ProfileEdit::Picture(Some(jpeg)) => profile
+                    .set_profile_picture(jpeg)
+                    .await
+                    .map(drop)
+                    .map_err(failed),
+                ProfileEdit::Picture(None) => profile
+                    .remove_profile_picture()
+                    .await
+                    .map(drop)
+                    .map_err(failed),
+            }
+        })
+    }
+
+    fn reupload_media(
+        &self,
+        instance: &InstanceId,
+        target: ReuploadTarget,
+    ) -> BoxFuture<'_, Result<crate::driver::Reuploaded, DriverError>> {
+        let instance = instance.clone();
+        Box::pin(async move { self.reupload_inner(&instance, target).await })
+    }
+
+    fn ask_history(
+        &self,
+        instance: &InstanceId,
+        chat: String,
+        anchor: crate::store::HistoryAnchor,
+        count: u32,
+    ) -> BoxFuture<'_, Result<(), DriverError>> {
+        let instance = instance.clone();
+        Box::pin(async move {
+            let (client, _) = self.client_of(&instance)?;
+            let chat = convert::parse_jid(&chat)?;
+            client
+                .fetch_message_history(
+                    &chat,
+                    &anchor.id,
+                    anchor.from_me,
+                    anchor.ts_ms,
+                    i32::try_from(count).unwrap_or(50),
+                )
+                .await
+                .map_err(failed)?;
+            Ok(())
+        })
+    }
+
     fn mark_status_viewed(
         &self,
         instance: &InstanceId,

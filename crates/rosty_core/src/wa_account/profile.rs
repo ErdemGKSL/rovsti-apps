@@ -60,12 +60,16 @@ pub fn check_picture(len: usize) -> Result<(), ProfileError> {
 }
 
 #[cfg(test)]
+#[allow(clippy::unwrap_used)]
 mod tests {
     use super::*;
 
     #[test]
     fn names_are_one_line_and_bounded() {
-        assert_eq!(check_name("  Ayşe \n Yılmaz ").as_deref(), Ok("Ayşe Yılmaz"));
+        assert_eq!(
+            check_name("  Ayşe \n Yılmaz ").as_deref(),
+            Ok("Ayşe Yılmaz")
+        );
         assert_eq!(check_name(" \t"), Err(ProfileError::EmptyName));
         assert!(check_name(&"ğ".repeat(25)).is_ok());
         assert_eq!(check_name(&"ğ".repeat(26)), Err(ProfileError::NameTooLong));
@@ -75,13 +79,19 @@ mod tests {
     fn about_may_be_empty_but_not_long() {
         assert_eq!(check_about("  ").as_deref(), Ok(""));
         assert!(check_about(&"ü".repeat(139)).is_ok());
-        assert_eq!(check_about(&"ü".repeat(140)), Err(ProfileError::AboutTooLong));
+        assert_eq!(
+            check_about(&"ü".repeat(140)),
+            Err(ProfileError::AboutTooLong)
+        );
     }
 
     #[test]
     fn pictures_are_bounded() {
         assert_eq!(check_picture(0), Err(ProfileError::BadPicture));
         assert!(check_picture(MAX_PICTURE_BYTES).is_ok());
-        assert_eq!(check_picture(MAX_PICTURE_BYTES + 1), Err(ProfileError::BadPicture));
+        assert_eq!(
+            check_picture(MAX_PICTURE_BYTES + 1),
+            Err(ProfileError::BadPicture)
+        );
     }
 }

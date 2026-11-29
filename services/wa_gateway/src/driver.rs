@@ -1,6 +1,7 @@
 //! The seam between the gateway and WhatsApp itself. The real driver
 //! ([`crate::wa::WaRuntime`]) wraps whatsapp-rust; [`FakeDriver`] scripts the same events for tests.
 
+use std::collections::HashMap;
 use std::sync::Arc;
 
 use futures::future::BoxFuture;
@@ -169,6 +170,18 @@ pub enum DriverError {
     /// WhatsApp does not know it (an unknown or reset invite code, E6-WA R6).
     #[error("{0}")]
     NotFound(String),
+    /// The media's link expired on WhatsApp's servers (E6-WA R7): the
+    /// sender's phone can be asked to upload it again.
+    #[error("the media link expired")]
+    MediaExpired,
+}
+
+/// Requests for older history waiting for my phone's answer (E6-WA R7): instance and chat to the anchor's time.
+/// In memory: after a restart a late answer is still stored, only the event naming the chat is not sent.
+fn history_asks() -> &'static std::sync::Mutex<HashMap<(InstanceId, String), i64>> {
+    static ASKS: std::sync::OnceLock<std::sync::Mutex<HashMap<(InstanceId, String), i64>>> =
+        std::sync::OnceLock::new();
+    ASKS.get_or_init(Default::default)
 }
 
 /// What a driver talks back through. Cloneable and bound to one instance: it
@@ -378,6 +391,32 @@ impl EventSink {
         }
     }
 
+    /// `viewer` saw my update `id` (a status read receipt, E6-WA R7): kept for "viewed by", and the apps
+    /// refresh the list (the view count).
+    pub async fn status_viewed(
+        &self,
+        id: &str,
+        viewer: &str,
+        viewer_alt: Option<&str>,
+        at_ms: i64,
+    ) {
+        match self
+            .store
+            .record_status_view(
+                self.instance.clone(),
+                id.to_owned(),
+                viewer.to_owned(),
+                viewer_alt.map(str::to_owned),
+                at_ms,
+            )
+            .await
+        {
+            Ok(true) => self.publish(GatewayEvent::StatusChanged { author: None }),
+            Ok(false) => {}
+            Err(e) => log::warn!("{}: saving a status view failed: {e}", self.instance),
+        }
+    }
+
     /// The author deleted a status update.
     pub async fn revoke_status(&self, id: &str) {
         match self
@@ -470,6 +509,48 @@ impl EventSink {
             messages: report.messages,
             oldest_ms: report.oldest_ms,
         });
+        if sync_type == HistorySyncType::OnDemand {
+            self.answer_history_asks().await;
+        }
+    }
+
+    /// Remembers that my phone was asked for messages of `chat` older than `anchor_ms` (E6-WA R7).
+    pub fn note_history_ask(&self, chat: &str, anchor_ms: i64) {
+        history_asks()
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert((self.instance.clone(), chat.to_owned()), anchor_ms);
+    }
+
+    /// An on-demand history chunk was stored: every chat asked for hears how many of its messages are now older
+    /// than its anchor (0 is the start of the chat). WhatsApp answers one request per chunk.
+    pub async fn answer_history_asks(&self) {
+        let asked: Vec<(String, i64)> = {
+            let mut asks = history_asks().lock().unwrap_or_else(|e| e.into_inner());
+            let mine: Vec<(String, i64)> = asks
+                .iter()
+                .filter(|((instance, _), _)| *instance == self.instance)
+                .map(|((_, chat), at)| (chat.clone(), *at))
+                .collect();
+            for (chat, _) in &mine {
+                asks.remove(&(self.instance.clone(), chat.clone()));
+            }
+            mine
+        };
+        for (chat, anchor_ms) in asked {
+            match self
+                .store
+                .older_than(self.instance.clone(), chat.clone(), anchor_ms)
+                .await
+            {
+                Ok((older, oldest_ms)) => self.publish(GatewayEvent::HistoryAnswered {
+                    chat,
+                    older,
+                    oldest_ms,
+                }),
+                Err(e) => log::warn!("{}: reading older history failed: {e}", self.instance),
+            }
+        }
     }
 
     /// The stored chats addressed by a LID.
@@ -1526,6 +1607,161 @@ pub trait WaDriver: Send + Sync + 'static {
     ) -> BoxFuture<'_, Result<(), DriverError>> {
         Box::pin(async { Err(DriverError::NotConnected) })
     }
+
+    /// Posts an update of mine to `post.recipients` (E6-WA R7).
+    fn post_status(
+        &self,
+        _instance: &InstanceId,
+        _post: StatusPost,
+    ) -> BoxFuture<'_, Result<StatusSent, DriverError>> {
+        Box::pin(async { Err(DriverError::NotConnected) })
+    }
+
+    /// Deletes an update of mine for the people it went to (E6-WA R7).
+    fn revoke_status(
+        &self,
+        _instance: &InstanceId,
+        _id: String,
+        _recipients: Vec<String>,
+    ) -> BoxFuture<'_, Result<(), DriverError>> {
+        Box::pin(async { Err(DriverError::NotConnected) })
+    }
+
+    /// Replies to an update in its author's chat, quoting it (E6-WA R7).
+    fn reply_status(
+        &self,
+        _instance: &InstanceId,
+        _reply: StatusReplyOut,
+    ) -> BoxFuture<'_, Result<Sent, DriverError>> {
+        Box::pin(async { Err(DriverError::NotConnected) })
+    }
+
+    /// The blocklist, as WhatsApp lists it now (E6-WA R7).
+    fn blocklist(
+        &self,
+        _instance: &InstanceId,
+    ) -> BoxFuture<'_, Result<Vec<rosty_wa_proto::BlockedContact>, DriverError>> {
+        Box::pin(async { Err(DriverError::NotConnected) })
+    }
+
+    /// Blocks or unblocks a person (E6-WA R7).
+    fn set_blocked(
+        &self,
+        _instance: &InstanceId,
+        _jid: String,
+        _block: bool,
+    ) -> BoxFuture<'_, Result<(), DriverError>> {
+        Box::pin(async { Err(DriverError::NotConnected) })
+    }
+
+    /// My privacy settings, by wire words (E6-WA R7).
+    fn privacy(
+        &self,
+        _instance: &InstanceId,
+    ) -> BoxFuture<'_, Result<Vec<rosty_wa_proto::PrivacyEntry>, DriverError>> {
+        Box::pin(async { Err(DriverError::NotConnected) })
+    }
+
+    /// Changes one privacy setting; the pair was checked (E6-WA R7).
+    fn set_privacy(
+        &self,
+        _instance: &InstanceId,
+        _entry: rosty_wa_proto::PrivacyEntry,
+    ) -> BoxFuture<'_, Result<(), DriverError>> {
+        Box::pin(async { Err(DriverError::NotConnected) })
+    }
+
+    /// Changes my name, about or picture (E6-WA R7).
+    fn set_profile(
+        &self,
+        _instance: &InstanceId,
+        _edit: ProfileEdit,
+    ) -> BoxFuture<'_, Result<(), DriverError>> {
+        Box::pin(async { Err(DriverError::NotConnected) })
+    }
+
+    /// Asks the sender's phone to upload expired media again; on success the
+    /// message with its new path (E6-WA R7).
+    fn reupload_media(
+        &self,
+        _instance: &InstanceId,
+        _target: ReuploadTarget,
+    ) -> BoxFuture<'_, Result<Reuploaded, DriverError>> {
+        Box::pin(async { Err(DriverError::NotConnected) })
+    }
+
+    /// Asks my phone for `count` messages of `chat` older than `anchor`
+    /// (E6-WA R7). The answer arrives later as a history chunk.
+    fn ask_history(
+        &self,
+        _instance: &InstanceId,
+        _chat: String,
+        _anchor: crate::store::HistoryAnchor,
+        _count: u32,
+    ) -> BoxFuture<'_, Result<(), DriverError>> {
+        Box::pin(async { Err(DriverError::NotConnected) })
+    }
+}
+
+/// An update of mine to post (E6-WA R7), checked by the route.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct StatusPost {
+    pub kind: rosty_wa_proto::PostKind,
+    pub text: Option<String>,
+    pub background_argb: Option<u32>,
+    pub font: Option<u32>,
+    pub media: Option<Vec<u8>>,
+    pub mime: Option<String>,
+    pub seconds: Option<u32>,
+    pub thumbnail: Option<Vec<u8>>,
+    /// Who it goes to (people, bare).
+    pub recipients: Vec<String>,
+}
+
+/// What a post did.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct StatusSent {
+    pub id: String,
+    pub timestamp_ms: i64,
+    /// The encoded message, for the media route of my own update.
+    pub raw_proto: Option<Vec<u8>>,
+}
+
+/// A reply to someone's update (E6-WA R7).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct StatusReplyOut {
+    /// The author's chat (the id the update came with).
+    pub chat: String,
+    /// The author as WhatsApp addressed the update.
+    pub participant: String,
+    pub status_id: String,
+    pub text: String,
+    /// The update's own message (photos and videos), else its text.
+    pub quoted_raw: Option<Vec<u8>>,
+    pub quoted_text: Option<String>,
+}
+
+/// A change of my profile (E6-WA R7), checked by the route.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ProfileEdit {
+    Name(String),
+    About(String),
+    /// A JPEG; `None` removes the picture.
+    Picture(Option<Vec<u8>>),
+}
+
+/// What a re-upload came to, and the message with its new path on success (E6-WA R7).
+pub type Reuploaded = (rosty_wa_proto::ReuploadState, Option<Vec<u8>>);
+
+/// The message whose media is asked again (E6-WA R7).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ReuploadTarget {
+    pub chat: String,
+    pub id: String,
+    pub from_me: bool,
+    /// The sender in a group.
+    pub participant: Option<String>,
+    pub raw_proto: Vec<u8>,
 }
 
 /// The status updates of one author that were seen.
@@ -1687,6 +1923,10 @@ mod fake {
         lids: Mutex<crate::wa::lid::LidMap>,
         failures: Mutex<HashMap<&'static str, std::collections::VecDeque<DriverError>>>,
         group_results: Mutex<Vec<rosty_wa_proto::ParticipantResult>>,
+        blocked: Mutex<Vec<rosty_wa_proto::BlockedContact>>,
+        privacy: Mutex<Vec<rosty_wa_proto::PrivacyEntry>>,
+        reupload: Mutex<Option<rosty_wa_proto::ReuploadState>>,
+        expired: Mutex<Vec<Vec<u8>>>,
         join_requests: Mutex<Vec<rosty_wa_proto::JoinRequest>>,
         subgroups: Mutex<Vec<rosty_wa_proto::Subgroup>>,
     }
@@ -1734,6 +1974,21 @@ mod fake {
         /// The groups `subgroups` lists.
         pub fn set_subgroups(&self, groups: Vec<rosty_wa_proto::Subgroup>) {
             *lock(&self.subgroups) = groups;
+        }
+
+        /// What `reupload_media` answers (`Ok` by default): E6-WA R7.
+        pub fn set_reupload(&self, state: rosty_wa_proto::ReuploadState) {
+            *lock(&self.reupload) = Some(state);
+        }
+
+        /// Makes downloads of `raw` fail as expired until it is re-uploaded.
+        pub fn expire_media(&self, raw: &[u8]) {
+            lock(&self.expired).push(raw.to_vec());
+        }
+
+        /// The privacy settings `privacy` reports.
+        pub fn set_privacy_settings(&self, settings: Vec<rosty_wa_proto::PrivacyEntry>) {
+            *lock(&self.privacy) = settings;
         }
 
         /// The code of the fake invite link of every group; `invite_preview`
@@ -2178,9 +2433,13 @@ mod fake {
             instance: &InstanceId,
             raw_proto: Vec<u8>,
         ) -> BoxFuture<'_, Result<Vec<u8>, DriverError>> {
-            let result = self
-                .record(instance, "download".to_owned())
-                .map(|()| raw_proto);
+            let expired = lock(&self.expired).contains(&raw_proto);
+            let answer = if expired {
+                Err(DriverError::MediaExpired)
+            } else {
+                Ok(raw_proto)
+            };
+            let result = self.record(instance, "download".to_owned()).and(answer);
             Box::pin(async move { result })
         }
 
@@ -2652,6 +2911,169 @@ mod fake {
                     )
                 });
             }
+            Box::pin(async move { result })
+        }
+
+        fn post_status(
+            &self,
+            instance: &InstanceId,
+            post: StatusPost,
+        ) -> BoxFuture<'_, Result<StatusSent, DriverError>> {
+            let result = self
+                .record(
+                    instance,
+                    format!("status-post {:?} {}", post.kind, post.recipients.join(",")),
+                )
+                .and_then(|()| self.scripted_failure("status"))
+                .map(|()| StatusSent {
+                    id: self.next_id(),
+                    timestamp_ms: crate::now_ms(),
+                    raw_proto: post.media.clone(),
+                });
+            Box::pin(async move { result })
+        }
+
+        fn revoke_status(
+            &self,
+            instance: &InstanceId,
+            id: String,
+            recipients: Vec<String>,
+        ) -> BoxFuture<'_, Result<(), DriverError>> {
+            let result = self.record(
+                instance,
+                format!("status-revoke {id} {}", recipients.join(",")),
+            );
+            Box::pin(async move { result })
+        }
+
+        fn reply_status(
+            &self,
+            instance: &InstanceId,
+            reply: StatusReplyOut,
+        ) -> BoxFuture<'_, Result<Sent, DriverError>> {
+            let result = self
+                .record(
+                    instance,
+                    format!(
+                        "status-reply {} {} {} quoted={}",
+                        reply.chat,
+                        reply.status_id,
+                        reply.text,
+                        reply.quoted_text.as_deref().unwrap_or("media")
+                    ),
+                )
+                .map(|()| Sent {
+                    message_id: self.next_id(),
+                    timestamp_ms: crate::now_ms(),
+                });
+            Box::pin(async move { result })
+        }
+
+        fn blocklist(
+            &self,
+            instance: &InstanceId,
+        ) -> BoxFuture<'_, Result<Vec<rosty_wa_proto::BlockedContact>, DriverError>> {
+            let result = self
+                .record(instance, "blocklist".into())
+                .map(|()| lock(&self.blocked).clone());
+            Box::pin(async move { result })
+        }
+
+        fn set_blocked(
+            &self,
+            instance: &InstanceId,
+            jid: String,
+            block: bool,
+        ) -> BoxFuture<'_, Result<(), DriverError>> {
+            let result = self
+                .record(instance, format!("block {jid} {block}"))
+                .and_then(|()| self.scripted_failure("block"))
+                .map(|()| {
+                    let mut list = lock(&self.blocked);
+                    list.retain(|b| b.jid != jid);
+                    if block {
+                        list.push(rosty_wa_proto::BlockedContact {
+                            jid,
+                            jid_alt: None,
+                            blocked_ms: Some(1),
+                        });
+                    }
+                });
+            Box::pin(async move { result })
+        }
+
+        fn privacy(
+            &self,
+            instance: &InstanceId,
+        ) -> BoxFuture<'_, Result<Vec<rosty_wa_proto::PrivacyEntry>, DriverError>> {
+            let result = self
+                .record(instance, "privacy".into())
+                .map(|()| lock(&self.privacy).clone());
+            Box::pin(async move { result })
+        }
+
+        fn set_privacy(
+            &self,
+            instance: &InstanceId,
+            entry: rosty_wa_proto::PrivacyEntry,
+        ) -> BoxFuture<'_, Result<(), DriverError>> {
+            let result = self
+                .record(
+                    instance,
+                    format!("privacy {} {}", entry.category, entry.value),
+                )
+                .map(|()| {
+                    let mut list = lock(&self.privacy);
+                    list.retain(|e| e.category != entry.category);
+                    list.push(entry);
+                });
+            Box::pin(async move { result })
+        }
+
+        fn set_profile(
+            &self,
+            instance: &InstanceId,
+            edit: ProfileEdit,
+        ) -> BoxFuture<'_, Result<(), DriverError>> {
+            let op = match &edit {
+                ProfileEdit::Name(name) => format!("profile name {name}"),
+                ProfileEdit::About(about) => format!("profile about {about}"),
+                ProfileEdit::Picture(Some(jpeg)) => format!("profile picture {}", jpeg.len()),
+                ProfileEdit::Picture(None) => "profile picture removed".into(),
+            };
+            let result = self.record(instance, op);
+            Box::pin(async move { result })
+        }
+
+        fn reupload_media(
+            &self,
+            instance: &InstanceId,
+            target: ReuploadTarget,
+        ) -> BoxFuture<'_, Result<Reuploaded, DriverError>> {
+            let state = lock(&self.reupload).unwrap_or(rosty_wa_proto::ReuploadState::Ok);
+            let result = self
+                .record(instance, format!("reupload {} {}", target.chat, target.id))
+                .map(|()| {
+                    if state == rosty_wa_proto::ReuploadState::Ok {
+                        lock(&self.expired).retain(|raw| *raw != target.raw_proto);
+                        let mut fresh = target.raw_proto.clone();
+                        fresh.extend_from_slice(b"+fresh");
+                        (state, Some(fresh))
+                    } else {
+                        (state, None)
+                    }
+                });
+            Box::pin(async move { result })
+        }
+
+        fn ask_history(
+            &self,
+            instance: &InstanceId,
+            chat: String,
+            anchor: crate::store::HistoryAnchor,
+            count: u32,
+        ) -> BoxFuture<'_, Result<(), DriverError>> {
+            let result = self.record(instance, format!("history {chat} {} {count}", anchor.id));
             Box::pin(async move { result })
         }
     }

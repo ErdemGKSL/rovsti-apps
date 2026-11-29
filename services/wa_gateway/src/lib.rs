@@ -3,6 +3,7 @@
 //! The Rosty WhatsApp gateway: owns every WhatsApp session and serves the
 //! apps over HTTP and WebSocket. See `_bmad-output/plans/wa-gateway.md`.
 
+pub mod account_routes;
 pub mod auth;
 pub mod clock;
 pub mod config;

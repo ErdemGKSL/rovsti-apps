@@ -114,7 +114,13 @@ impl Retry {
         match (self.phase, event) {
             (_, Event::Download) => (to(Phase::Downloading), Effect::None),
             (_, Event::Downloaded) => (to(Phase::Ready), Effect::None),
-            (_, Event::DownloadFailed { expired: true, now_ms }) => ask(now_ms, self.asks),
+            (
+                _,
+                Event::DownloadFailed {
+                    expired: true,
+                    now_ms,
+                },
+            ) => ask(now_ms, self.asks),
             (_, Event::DownloadFailed { expired: false, .. }) => (to(Phase::Failed), Effect::None),
             (Phase::Asking { .. }, Event::Answered { answer }) => match answer {
                 Answer::Ok => (to(Phase::Downloading), Effect::Download),
@@ -151,6 +157,7 @@ impl Retry {
 }
 
 #[cfg(test)]
+#[allow(clippy::unwrap_used)]
 mod tests {
     use super::*;
 
@@ -180,8 +187,19 @@ mod tests {
                 now_ms: 0,
             })
             .0;
-        assert_eq!(r.step(Event::Answered { answer: Answer::NotFound }).0.phase, Phase::Gone);
-        let failed = r.step(Event::Answered { answer: Answer::Failed }).0;
+        assert_eq!(
+            r.step(Event::Answered {
+                answer: Answer::NotFound
+            })
+            .0
+            .phase,
+            Phase::Gone
+        );
+        let failed = r
+            .step(Event::Answered {
+                answer: Answer::Failed,
+            })
+            .0;
         assert_eq!(failed.phase, Phase::Failed);
         assert!(failed.can_retry());
         // Another failure than an expiry is not asked again.
@@ -189,7 +207,16 @@ mod tests {
             expired: false,
             now_ms: 0,
         });
-        assert_eq!(other, (Retry { phase: Phase::Failed, asks: 0 }, Effect::None));
+        assert_eq!(
+            other,
+            (
+                Retry {
+                    phase: Phase::Failed,
+                    asks: 0
+                },
+                Effect::None
+            )
+        );
     }
 
     #[test]
@@ -200,13 +227,34 @@ mod tests {
                 now_ms: 1000,
             })
             .0;
-        assert_eq!(r.step(Event::Tick { now_ms: 1000 + ASK_TIMEOUT_MS - 1 }).0.phase, asking(1000));
-        let timed = r.step(Event::Tick { now_ms: 1000 + ASK_TIMEOUT_MS }).0;
+        assert_eq!(
+            r.step(Event::Tick {
+                now_ms: 1000 + ASK_TIMEOUT_MS - 1
+            })
+            .0
+            .phase,
+            asking(1000)
+        );
+        let timed = r
+            .step(Event::Tick {
+                now_ms: 1000 + ASK_TIMEOUT_MS,
+            })
+            .0;
         assert_eq!(timed.phase, Phase::TimedOut);
         // The gateway's own timeout says the same.
-        assert_eq!(r.step(Event::Answered { answer: Answer::Timeout }).0.phase, Phase::TimedOut);
+        assert_eq!(
+            r.step(Event::Answered {
+                answer: Answer::Timeout
+            })
+            .0
+            .phase,
+            Phase::TimedOut
+        );
         // A late success still fetches it; Try Again asks again.
-        assert_eq!(timed.step(Event::Answered { answer: Answer::Ok }).1, Effect::Download);
+        assert_eq!(
+            timed.step(Event::Answered { answer: Answer::Ok }).1,
+            Effect::Download
+        );
         let (again, e) = timed.step(Event::Retry { now_ms: 99_000 });
         assert_eq!((again.phase, e), (asking(99_000), Effect::AskReupload));
     }
@@ -239,6 +287,11 @@ mod tests {
         assert_eq!(text, r#"{"phase":"asking","since_ms":5,"asks":1}"#);
         assert_eq!(serde_json::from_str::<Retry>(&text).unwrap(), r);
         let e: Event = serde_json::from_str(r#"{"type":"answered","answer":"not_found"}"#).unwrap();
-        assert_eq!(e, Event::Answered { answer: Answer::NotFound });
+        assert_eq!(
+            e,
+            Event::Answered {
+                answer: Answer::NotFound
+            }
+        );
     }
 }

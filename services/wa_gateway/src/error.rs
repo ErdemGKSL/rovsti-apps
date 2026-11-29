@@ -89,6 +89,10 @@ impl From<DriverError> for HttpError {
             }
             DriverError::Refused(msg) => Self::new(ErrorCode::Conflict, msg),
             DriverError::NotFound(msg) => Self::not_found(msg),
+            DriverError::MediaExpired => Self(
+                ApiError::new(ErrorCode::NotFound, "the media link expired")
+                    .with_reason(rosty_wa_proto::REASON_MEDIA_EXPIRED),
+            ),
             DriverError::RateLimited { retry_after_s } => Self(ApiError::rate_limited(
                 "WhatsApp rate limit reached",
                 retry_after_s.map(|s| u64::from(s) * 1000),

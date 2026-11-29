@@ -102,9 +102,12 @@ impl Category {
     #[must_use]
     pub fn valid(self) -> &'static [Value] {
         match self {
-            Self::LastSeen | Self::Photo | Self::About | Self::Groups => {
-                &[Value::All, Value::Contacts, Value::ContactBlacklist, Value::None]
-            }
+            Self::LastSeen | Self::Photo | Self::About | Self::Groups => &[
+                Value::All,
+                Value::Contacts,
+                Value::ContactBlacklist,
+                Value::None,
+            ],
             Self::ReadReceipts => &[Value::All, Value::None],
             Self::Online => &[Value::All, Value::MatchLastSeen],
             Self::Calls => &[Value::All, Value::Known, Value::Contacts],
@@ -251,6 +254,7 @@ pub fn sees_others_read_receipts(my_receipts: Option<Value>, group: bool) -> boo
 }
 
 #[cfg(test)]
+#[allow(clippy::unwrap_used)]
 mod tests {
     use super::*;
 
@@ -262,7 +266,11 @@ mod tests {
 
     #[test]
     fn wire_words_round_trip() {
-        for cat in OFFERED.into_iter().chain([Category::Calls, Category::Messages, Category::Defense]) {
+        for cat in
+            OFFERED
+                .into_iter()
+                .chain([Category::Calls, Category::Messages, Category::Defense])
+        {
             assert_eq!(Category::from_wire(cat.wire()), Some(cat));
             assert_eq!(
                 serde_json::to_string(&cat).unwrap(),
@@ -270,7 +278,10 @@ mod tests {
             );
             for v in cat.valid() {
                 assert_eq!(Value::from_wire(v.wire()), Some(*v));
-                assert_eq!(serde_json::to_string(v).unwrap(), format!("\"{}\"", v.wire()));
+                assert_eq!(
+                    serde_json::to_string(v).unwrap(),
+                    format!("\"{}\"", v.wire())
+                );
             }
         }
         assert_eq!(Category::from_wire("nope"), None);
@@ -290,13 +301,34 @@ mod tests {
 
     #[test]
     fn changes_are_checked() {
-        assert_eq!(check_change("last", "none"), Ok((Category::LastSeen, Value::None)));
-        assert_eq!(check_change("readreceipts", "all"), Ok((Category::ReadReceipts, Value::All)));
-        assert!(matches!(check_change("readreceipts", "contacts"), Err(PrivacyError::NotOffered { .. })));
-        assert!(matches!(check_change("last", "contact_blacklist"), Err(PrivacyError::NotOffered { .. })));
-        assert!(matches!(check_change("calladd", "all"), Err(PrivacyError::NotOffered { .. })));
-        assert!(matches!(check_change("x", "all"), Err(PrivacyError::UnknownCategory { .. })));
-        assert!(matches!(check_change("last", "x"), Err(PrivacyError::UnknownValue { .. })));
+        assert_eq!(
+            check_change("last", "none"),
+            Ok((Category::LastSeen, Value::None))
+        );
+        assert_eq!(
+            check_change("readreceipts", "all"),
+            Ok((Category::ReadReceipts, Value::All))
+        );
+        assert!(matches!(
+            check_change("readreceipts", "contacts"),
+            Err(PrivacyError::NotOffered { .. })
+        ));
+        assert!(matches!(
+            check_change("last", "contact_blacklist"),
+            Err(PrivacyError::NotOffered { .. })
+        ));
+        assert!(matches!(
+            check_change("calladd", "all"),
+            Err(PrivacyError::NotOffered { .. })
+        ));
+        assert!(matches!(
+            check_change("x", "all"),
+            Err(PrivacyError::UnknownCategory { .. })
+        ));
+        assert!(matches!(
+            check_change("last", "x"),
+            Err(PrivacyError::UnknownValue { .. })
+        ));
     }
 
     #[test]
@@ -327,7 +359,10 @@ mod tests {
         assert!(!sees_others_last_seen(Some(Value::None)));
         assert!(sees_others_last_seen(Some(Value::Contacts)));
         assert!(sees_others_last_seen(None));
-        assert!(!sees_others_online(Some(Value::MatchLastSeen), Some(Value::None)));
+        assert!(!sees_others_online(
+            Some(Value::MatchLastSeen),
+            Some(Value::None)
+        ));
         assert!(sees_others_online(Some(Value::All), Some(Value::None)));
         assert!(!sees_others_read_receipts(Some(Value::None), false));
         assert!(sees_others_read_receipts(Some(Value::None), true));

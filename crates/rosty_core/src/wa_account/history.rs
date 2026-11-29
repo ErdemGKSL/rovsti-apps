@@ -161,25 +161,41 @@ impl Cursor {
 }
 
 #[cfg(test)]
+#[allow(clippy::unwrap_used)]
 mod tests {
     use super::*;
 
     fn exhausted() -> Cursor {
         Cursor::default()
-            .step(Event::StorePage { count: 3, limit: 50 })
-            .step(Event::GatewayPage { count: 0, limit: 50 })
+            .step(Event::StorePage {
+                count: 3,
+                limit: 50,
+            })
+            .step(Event::GatewayPage {
+                count: 0,
+                limit: 50,
+            })
     }
 
     #[test]
     fn the_store_then_the_gateway_then_the_phone() {
         let c = Cursor::default();
         assert_eq!(c.next(), Next::Store);
-        let c = c.step(Event::StorePage { count: 50, limit: 50 });
+        let c = c.step(Event::StorePage {
+            count: 50,
+            limit: 50,
+        });
         assert_eq!(c.next(), Next::Store);
-        let c = c.step(Event::StorePage { count: 10, limit: 50 });
+        let c = c.step(Event::StorePage {
+            count: 10,
+            limit: 50,
+        });
         assert_eq!(c.next(), Next::Gateway);
         assert_eq!(c.row(true), Row::Loading);
-        let c = c.step(Event::GatewayPage { count: 0, limit: 50 });
+        let c = c.step(Event::GatewayPage {
+            count: 0,
+            limit: 50,
+        });
         assert_eq!(c.next(), Next::AskPhone);
         assert_eq!(c.row(false), Row::None);
     }

@@ -302,6 +302,96 @@ pub fn media_of(message: &wa::Message) -> Option<MediaRef<'_>> {
     base.sticker_message.as_option().map(MediaRef::Sticker)
 }
 
+/// The media key of the media in `message` (E6-WA R7: a re-upload request is encrypted with it).
+pub fn media_key(message: &wa::Message) -> Option<Vec<u8>> {
+    let key = match media_of(message)? {
+        MediaRef::Image(m) => m.media_key.clone(),
+        MediaRef::Video(m) => m.media_key.clone(),
+        MediaRef::Audio(m) => m.media_key.clone(),
+        MediaRef::Document(m) => m.media_key.clone(),
+        MediaRef::Sticker(m) => m.media_key.clone(),
+    };
+    key.filter(|k| !k.is_empty())
+}
+
+/// The message inside the ephemeral, view-once and device-sent wrappers, to change.
+fn base_mut(message: &mut wa::Message) -> &mut wa::Message {
+    if message
+        .ephemeral_message
+        .as_option()
+        .is_some_and(|w| w.message.as_option().is_some())
+    {
+        return base_mut(
+            message
+                .ephemeral_message
+                .get_or_insert_default()
+                .message
+                .get_or_insert_default(),
+        );
+    }
+    if message
+        .view_once_message
+        .as_option()
+        .is_some_and(|w| w.message.as_option().is_some())
+    {
+        return base_mut(
+            message
+                .view_once_message
+                .get_or_insert_default()
+                .message
+                .get_or_insert_default(),
+        );
+    }
+    if message
+        .view_once_message_v2
+        .as_option()
+        .is_some_and(|w| w.message.as_option().is_some())
+    {
+        return base_mut(
+            message
+                .view_once_message_v2
+                .get_or_insert_default()
+                .message
+                .get_or_insert_default(),
+        );
+    }
+    if message
+        .device_sent_message
+        .as_option()
+        .is_some_and(|w| w.message.as_option().is_some())
+    {
+        return base_mut(
+            message
+                .device_sent_message
+                .get_or_insert_default()
+                .message
+                .get_or_insert_default(),
+        );
+    }
+    message
+}
+
+/// Points the media in `message` at `direct_path` (a re-upload's answer) and drops its old URL, so the next
+/// download derives the URL from the new path. False when the message has no media.
+pub fn set_direct_path(message: &mut wa::Message, direct_path: &str) -> bool {
+    let base = base_mut(message);
+    macro_rules! point {
+        ($field:ident) => {
+            if let Some(m) = base.$field.as_option_mut() {
+                m.direct_path = Some(direct_path.to_owned());
+                m.url = None;
+                return true;
+            }
+        };
+    }
+    point!(image_message);
+    point!(video_message);
+    point!(audio_message);
+    point!(document_message);
+    point!(sticker_message);
+    false
+}
+
 /// Decodes a stored protobuf (`raw_proto` column).
 pub fn decode(raw: &[u8]) -> Result<wa::Message, DriverError> {
     wa::Message::decode_from_slice(raw)

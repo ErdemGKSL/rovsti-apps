@@ -30,7 +30,11 @@ type ApiResult<T> = Result<T, HttpError>;
 
 pub fn routes() -> Router<AppState> {
     Router::new()
-        .route(r::STATUSES, get(list))
+        // E6-WA R7: posting an update is the same path.
+        .route(
+            r::STATUSES,
+            get(list).merge(crate::account_routes::post_route()),
+        )
         .route(r::STATUS_VIEWED, post(viewed))
         .route(r::STATUS_MEDIA, get(media))
         .route(r::STATUS_THUMBNAIL, get(thumbnail))
@@ -57,7 +61,15 @@ fn cache(state: &AppState, instance: &InstanceId) -> MediaCache {
 
 async fn list(State(state): State<AppState>, auth: Authed) -> ApiResult<Json<StatusList>> {
     let now = now_ms();
-    let items = state.store().statuses(auth.instance, now).await?;
+    let mut items = state.store().statuses(auth.instance.clone(), now).await?;
+    // My updates carry how many viewed them and whether this gateway can delete them (E6-WA R7).
+    let counts = state.store().own_status_counts(auth.instance).await?;
+    for item in items.iter_mut().filter(|i| i.from_me) {
+        if let Some((_, views, revocable)) = counts.iter().find(|(id, _, _)| *id == item.id) {
+            item.views = Some(*views);
+            item.revocable = *revocable;
+        }
+    }
     Ok(Json(group_statuses(items, now)))
 }
 
@@ -167,6 +179,9 @@ pub async fn purge(state: &AppState) -> usize {
         }
     };
     let count = gone.len();
+    if let Err(e) = state.store().purge_status_views().await {
+        log::warn!("purging status views failed: {e}");
+    }
     let mut told = HashSet::new();
     for (instance, id) in gone {
         let cache = cache(state, &instance);

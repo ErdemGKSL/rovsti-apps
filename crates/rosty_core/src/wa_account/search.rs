@@ -53,7 +53,10 @@ impl Folded {
     /// The original characters a folded byte range covers, as a char range.
     fn chars_of(&self, start: usize, end: usize) -> Option<(usize, usize)> {
         let first = self.spans.iter().position(|&(s, e)| e > start && s < end)?;
-        let mut last = self.spans.iter().rposition(|&(s, e)| e > start && s < end)?;
+        let mut last = self
+            .spans
+            .iter()
+            .rposition(|&(s, e)| e > start && s < end)?;
         // Marks folding dropped (a combining accent) belong to the letter before them.
         while self.spans.get(last + 1).is_some_and(|&(s, e)| s == e) {
             last += 1;
@@ -87,7 +90,9 @@ fn is_word(c: char) -> bool {
 }
 
 fn is_separator(c: char) -> bool {
-    c.is_whitespace() || c.is_ascii_punctuation() || matches!(c, '\u{2010}'..='\u{2027}' | '«' | '»' | '¿' | '¡')
+    c.is_whitespace()
+        || c.is_ascii_punctuation()
+        || matches!(c, '\u{2010}'..='\u{2027}' | '«' | '»' | '¿' | '¡')
 }
 
 /// The terms of a query: folded runs of letters and digits (words) and of other visible characters (symbols such
@@ -244,7 +249,11 @@ pub fn snippet(text: &str, terms: &[Term]) -> Snippet {
     let mut unit_at = Vec::with_capacity(end - start + 1);
     for &c in &chars[start..end] {
         unit_at.push(units);
-        let c = if c == '\n' || c == '\r' || c == '\t' { ' ' } else { c };
+        let c = if c == '\n' || c == '\r' || c == '\t' {
+            ' '
+        } else {
+            c
+        };
         out.push(c);
         units += c.len_utf16();
     }
@@ -268,6 +277,7 @@ pub fn snippet(text: &str, terms: &[Term]) -> Snippet {
 }
 
 #[cfg(test)]
+#[allow(clippy::unwrap_used)]
 mod tests {
     use super::*;
 
@@ -313,7 +323,10 @@ mod tests {
                 word("3"),
             ]
         );
-        assert_eq!(fts_query(&got).as_deref(), Some(r#""toplanti"* "saat"* "3"*"#));
+        assert_eq!(
+            fts_query(&got).as_deref(),
+            Some(r#""toplanti"* "saat"* "3"*"#)
+        );
         assert_eq!(symbol_terms(&got), vec!["🎉🎉"]);
         assert_eq!(fts_query(&terms("🎉")), None);
         assert!(terms(" ,.; ").is_empty());
@@ -330,14 +343,20 @@ mod tests {
         let family = "👨‍👩‍👧";
         assert_eq!(terms(family).len(), 1);
         assert!(matches(&format!("aile {family}"), &terms(family)));
-        assert!(matches("Привет İstanbul 東京", &terms("привет istanbul 東京")));
+        assert!(matches(
+            "Привет İstanbul 東京",
+            &terms("привет istanbul 東京")
+        ));
         assert!(matches("ΕΛΛΆΔΑ", &terms("ελλάδα")));
     }
 
     #[test]
     fn highlights_cover_the_original_characters() {
         // "İ" folds to one byte in "i"; the range is one UTF-16 unit of the original.
-        assert_eq!(highlight("Merhaba İstanbul", &terms("istanbul")), vec![[8, 16]]);
+        assert_eq!(
+            highlight("Merhaba İstanbul", &terms("istanbul")),
+            vec![[8, 16]]
+        );
         // An emoji is two UTF-16 units.
         assert_eq!(highlight("a 🎉 b", &terms("🎉")), vec![[2, 4]]);
         // Two terms next to each other merge; occurrences are all found.
@@ -349,7 +368,11 @@ mod tests {
 
     #[test]
     fn snippets_cut_around_the_first_hit() {
-        let text = format!("{} önemli toplantı yarın\nsaat üçte {}", "x ".repeat(60), "y ".repeat(80));
+        let text = format!(
+            "{} önemli toplantı yarın\nsaat üçte {}",
+            "x ".repeat(60),
+            "y ".repeat(80)
+        );
         let s = snippet(&text, &terms("toplanti"));
         assert!(s.text.starts_with('…'));
         assert!(s.text.ends_with('…'));

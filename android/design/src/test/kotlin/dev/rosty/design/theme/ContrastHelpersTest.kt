@@ -1,6 +1,7 @@
 package dev.rosty.design.theme
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -57,5 +58,23 @@ class ContrastHelpersTest {
             assertTrue(a in 0.1f..0.8f)
             previous = a
         }
+    }
+
+    @Test
+    fun glassDestructiveInkKeepsRedWhenItPassesAndDeepensWhenItDoesNot() {
+        val light = Color.White.copy(alpha = 0.55f).compositeOver(Color.White)
+        assertEquals(LightColors.destructive, glassDestructiveInk(light, LightColors.destructive))
+        val mid = Color(0xFFE08080)
+        val ink = glassDestructiveInk(mid, Color(0xFFFF383C))
+        assertTrue(contrastRatio(ink, mid) >= 3.0)
+        val dark = Color.Black.copy(alpha = 0.45f).compositeOver(Color(0xFF402020))
+        assertTrue(contrastRatio(glassDestructiveInk(dark, Color(0xFF8A1A20)), dark) >= 3.0)
+    }
+
+    @Test
+    fun destructiveTintIsRecognisedOnlyForTheGivenReds() {
+        assertTrue(isDestructiveTint(LightColors.destructive, listOf(LightColors.destructive)))
+        assertTrue(!isDestructiveTint(Color.Unspecified, listOf(LightColors.destructive)))
+        assertTrue(!isDestructiveTint(LightColors.accent, listOf(LightColors.destructive)))
     }
 }

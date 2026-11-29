@@ -70,6 +70,7 @@ import dev.rosty.platform.contacts.ContactsRepository
 import dev.rosty.platform.contacts.ShortcutsRepository
 import dev.rosty.platform.files.ClipboardRepository
 import dev.rosty.platform.files.FilesRepository
+import dev.rosty.platform.system.CountryNames
 import dev.rosty.platform.system.permissions.PermissionState
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
@@ -99,6 +100,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.util.Locale
 import java.util.TimeZone
 
 /**
@@ -134,6 +136,8 @@ class ContactCardViewModel(
     private val stagingDir: File,
     private val clock: () -> Long = System::currentTimeMillis,
     private val locale: (Long) -> LocaleTime = ::defaultLocale,
+    /** The app's language, for country names and dates (the phone's, or the per-app choice). */
+    private val appLocale: () -> Locale = { Locale.getDefault() },
     private val scope: CoroutineScope,
     private val worker: CoroutineDispatcher = Dispatchers.Default,
     /** Whether a sibling Rosty app can take a WhatsApp call (`Handoff.canStart(ACTION_WA_CALL)`). */
@@ -867,9 +871,8 @@ class ContactCardViewModel(
         if (jid ==
             null
         ) {
-            w.answer?.statusLine?.let {
-                waRows +=
-                    CardRow("wa-status", RowKind.Whatsapp, UiText.Literal(it), UiText.Res(R.string.contacts_status))
+            waStatusOf(w.answer)?.let {
+                waRows += CardRow("wa-status", RowKind.Whatsapp, it, UiText.Res(R.string.contacts_status))
             }
         }
         w.lines.forEachIndexed { i, line ->
@@ -910,7 +913,7 @@ class ContactCardViewModel(
                     name = card.name,
                     orgLine = orgLine(draft.title, draft.org),
                     photoUri = b.wire.photoUri,
-                    presence = if (jid != null) w.answer?.statusLine?.replaceFirstChar { it.uppercase() } else null,
+                    presence = if (jid != null) waStatusOf(w.answer) else null,
                     starred = draft.starred,
                     isMyCard = b.myCard,
                     isEmergency = b.emergency,
@@ -930,6 +933,13 @@ class ContactCardViewModel(
         )
     }
 
+    /** The words of the card's WhatsApp line, from the kind Rust answered; the old English sentence only as a fallback. */
+    private fun waStatusOf(answer: WaCardAnswer?): UiText? {
+        answer ?: return null
+        answer.status?.let { return waStatusText(it, clock(), locale(clock()), appLocale()) }
+        return answer.statusLine?.let { UiText.Literal(it) }
+    }
+
     private suspend fun numberRows(
         b: Base,
         chips: List<Boolean>,
@@ -937,7 +947,9 @@ class ContactCardViewModel(
     ): List<CardRow> {
         val count = b.card.numbers.size
         return b.card.numbers.mapIndexed { i, n ->
-            val country = ok(shared.countryLine(CountryLineRequest(n.raw, b.homeCc)))?.line
+            val line = ok(shared.countryLine(CountryLineRequest(n.raw, b.homeCc)))
+            // The country is named in the phone's language from its ISO code; the English name only when there is none.
+            val country = CountryNames.display(line?.iso, appLocale()) ?: line?.line
             val label = if (country != null) "${n.label} · $country" else n.label
             val action = ok(ops.fieldMenu(FieldMenuRequest(n.default, count)))?.action
             val forms = ok(shared.copyForms(FormsRequest(n.raw, b.homeCc)))?.forms.orEmpty()

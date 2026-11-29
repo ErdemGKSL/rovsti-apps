@@ -50,4 +50,25 @@
     <string name="alarm_text">Alarm çizgisini geçtiniz</string>
     <string name="alarm_dismiss">Kapat</string>
     <string name="alarm_snooze">Ertele</string>
+    <!-- Phone number types (ContactsContract Phone.TYPE_*): our own words, the provider's are English on some ROMs. -->
+    <string name="phone_type_home">Ev</string>
+    <string name="phone_type_mobile">Cep</string>
+    <string name="phone_type_work">İş</string>
+    <string name="phone_type_fax_work">İş faksı</string>
+    <string name="phone_type_fax_home">Ev faksı</string>
+    <string name="phone_type_pager">Çağrı cihazı</string>
+    <string name="phone_type_other">Diğer</string>
+    <string name="phone_type_callback">Geri arama</string>
+    <string name="phone_type_car">Araba</string>
+    <string name="phone_type_company_main">Şirket ana hattı</string>
+    <string name="phone_type_isdn">ISDN</string>
+    <string name="phone_type_main">Ana hat</string>
+    <string name="phone_type_other_fax">Diğer faks</string>
+    <string name="phone_type_radio">Telsiz</string>
+    <string name="phone_type_telex">Teleks</string>
+    <string name="phone_type_tty_tdd">TTY/TDD</string>
+    <string name="phone_type_work_mobile">İş cep</string>
+    <string name="phone_type_work_pager">İş çağrı cihazı</string>
+    <string name="phone_type_assistant">Asistan</string>
+    <string name="phone_type_mms">MMS</string>
 </resources>

@@ -42,6 +42,11 @@ Messages core (E2.11a): `inbox.merge`, `inbox.person_for_number` and `inbox.pers
   no RNG dependency and a fixed pair must never reach production; `iterations` defaults to 600 000 (at least 1 000 is accepted
   so fixtures stay fast). `msg_backup.parse` answers `auth` (`detail.reason = "wrong_passphrase"`) for a wrong passphrase and
   `parse` (`detail.reason` = `not_a_backup` | `newer_version` | `corrupt`) for the rest. All bytes travel as standard base64.
+- Words belong to Kotlin: `contacts.wa_card` answers `status` (`{kind, at_ms?}`, `kind` = `on_whatsapp` | `online` | `last_seen` |
+  `checking` | `not_on_whatsapp` | `check_failed` | `needs_country_code`; `at_ms` only for `last_seen`) and the app words it in the
+  phone's language (strings `contacts_wa_*`). The English `status_line` stays one release for old fixtures (dropped in E8.6).
+  `calling_code.line` answers `iso` (`"DE"`) next to the English `line`; Kotlin names the country with
+  `Locale("", iso).getDisplayCountry(appLocale)`. Number type labels ("Cep", "İş") come from the `phone_type_*` strings of `:platform`.
 - `otp.find` answers UTF-16 offsets (`start`, `end`), the unit of a Kotlin `String`, not Rust byte offsets.
 - `inbox.pending_delete` rebuilds `PendingDeletes<String>` from the `pending` list (`{key, at_ms}`), applies `action` (`add`, `undo`,
   `due`, `drain`, `none`) and answers the new list; `inbox.filter` answers the chips to show (the selected one always among them).

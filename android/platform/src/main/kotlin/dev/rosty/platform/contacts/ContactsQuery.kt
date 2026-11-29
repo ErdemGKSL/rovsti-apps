@@ -156,7 +156,6 @@ object ContactsQuery {
                 if (starredOnly) append(" AND ${Phone.STARRED} = 1")
             }
         val out = ArrayList<PhoneRow>()
-        val resources = context.resources
         context.contentResolver
             .query(
                 Phone.CONTENT_URI,
@@ -167,11 +166,7 @@ object ContactsQuery {
             )?.use { c ->
                 while (c.moveToNext()) {
                     val number = c.getString(2) ?: continue
-                    val label =
-                        Phone
-                            .getTypeLabel(resources, c.getInt(3), c.getString(4))
-                            ?.toString()
-                            ?.takeIf { it.isNotEmpty() }
+                    val label = PhoneTypeLabel.of(context, c.getInt(3), c.getString(4))
                     out.add(
                         PhoneRow(
                             contactId = c.getLong(0),

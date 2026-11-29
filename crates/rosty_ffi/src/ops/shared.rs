@@ -396,11 +396,14 @@ struct LineReq {
 #[derive(Serialize)]
 struct LineAns {
     line: Option<String>,
+    /// The country's ISO 3166 code (`"DE"`): the phone names it in its own language.
+    iso: Option<&'static str>,
 }
 
 fn line(req: LineReq) -> Result<LineAns, FfiError> {
     Ok(LineAns {
         line: calling_code::country_line(&req.raw, req.home_cc.as_deref()),
+        iso: calling_code::country_iso(&req.raw, req.home_cc.as_deref()),
     })
 }
 

@@ -70,6 +70,26 @@ data class WaCardRequest(
     @SerialName("home_cc") @EncodeDefault(NEVER) val homeCc: String? = null,
 )
 
+/**
+ * What the card's WhatsApp line says, as a kind the app words in the phone's language (`rosty_app_core::contacts::
+ * whatsapp::WaStatus`). [kind] is one of the constants; [atMs] is set for [LAST_SEEN] only.
+ */
+@Serializable
+data class WaStatus(
+    val kind: String,
+    @SerialName("at_ms") @EncodeDefault(NEVER) val atMs: Long? = null,
+) {
+    companion object {
+        const val ON_WHATSAPP = "on_whatsapp"
+        const val ONLINE = "online"
+        const val LAST_SEEN = "last_seen"
+        const val CHECKING = "checking"
+        const val NOT_ON_WHATSAPP = "not_on_whatsapp"
+        const val CHECK_FAILED = "check_failed"
+        const val NEEDS_COUNTRY_CODE = "needs_country_code"
+    }
+}
+
 /** `contacts.wa_card` answer. */
 @Serializable
 data class WaCardAnswer(
@@ -79,7 +99,10 @@ data class WaCardAnswer(
     val jid: String?,
     /** One flag per number: that row carries a WhatsApp chip. */
     val chips: List<Boolean>,
-    @SerialName("status_line") val statusLine: String?,
+    /** What the line says; the app words it. `null` when the card says nothing about WhatsApp. */
+    val status: WaStatus? = null,
+    /** The same line in English; kept one release so old fixtures load, dropped in E8.6. Use [status]. */
+    @SerialName("status_line") val statusLine: String? = null,
     /** One entry per number: its JID when it is on WhatsApp. */
     @SerialName("number_jids") val numberJids: List<String?>,
 )

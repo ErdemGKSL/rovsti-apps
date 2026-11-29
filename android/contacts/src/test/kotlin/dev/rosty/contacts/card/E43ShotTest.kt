@@ -6,10 +6,12 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.captureRoboImage
+import dev.rosty.contacts.R
 import dev.rosty.core.model.contacts.WaPresence
 import dev.rosty.core.model.contacts.WaProfileInput
 import dev.rosty.core.model.phone.CallLogKind
 import dev.rosty.design.list.ListRow
+import dev.rosty.design.text.UiText
 import dev.rosty.platform.system.permissions.PermissionState
 import dev.rosty.testing.ShotTest
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -79,7 +81,7 @@ class E43ShotTest : ShotTest() {
         wa.updates.tryEmit(WaPresence(available = true))
         val state =
             r.stateWhere {
-                it.header?.presence == "Online" &&
+                it.header?.presence == UiText.Res(R.string.contacts_wa_online) &&
                     it.sections.any { s -> s.kind == RowKind.Whatsapp }
             }
         snap("e4.3-card-whatsapp-online", state)

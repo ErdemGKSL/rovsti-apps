@@ -35,11 +35,13 @@ class X4CallShotTest : ShotTest() {
         themes: List<Boolean>,
         fontScale: Float = 1f,
         sheetRow: String? = null,
+        drafts: List<dev.rosty.core.model.contacts.ContactDraft> = SampleCards.all,
     ) {
         for (dark in themes) {
             val r =
                 CardRig(
                     id,
+                    drafts = drafts,
                     wa = FakeCardWa(linked = true, chatUsers = listOf("905337654321")),
                     waCallReachable = true,
                 ).also { rig = it }
@@ -75,5 +77,11 @@ class X4CallShotTest : ShotTest() {
 
     @Config(qualifiers = "+tr")
     @Test
-    fun sheetTurkish() = snap("x4-call-source-sheet-tr", 3, listOf(false), sheetRow = "WhatsApp sesli arama")
+    fun sheetTurkish() =
+        snap("x4-call-source-sheet-tr", 3, listOf(false), sheetRow = "WhatsApp sesli arama", drafts = SampleCards.allTr)
+
+    /** The card of a Turkish phone: "WhatsApp'ta" under the name, "İş · Türkiye" on the number row. */
+    @Config(qualifiers = "+tr")
+    @Test
+    fun cardTurkish() = snap("x4-card-tr", 3, listOf(false, true), drafts = SampleCards.allTr)
 }

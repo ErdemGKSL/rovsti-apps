@@ -200,6 +200,56 @@ pub fn status_line(
     }
 }
 
+/// What the card's WhatsApp line says, as a kind the app words in the phone's language (the English
+/// sentence of [`status_line`] stays for the retired GPUI card).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum WaStatus {
+    #[serde(rename = "on_whatsapp")]
+    OnWhatsApp,
+    Online,
+    /// Last seen at this instant (Unix ms); the app formats day and clock in the phone's language.
+    LastSeen {
+        at_ms: i64,
+    },
+    Checking,
+    #[serde(rename = "not_on_whatsapp")]
+    NotOnWhatsApp,
+    /// The lookup failed.
+    CheckFailed,
+    NeedsCountryCode,
+}
+
+/// The kind of the status line of the card's WhatsApp section; `None` when there is nothing to say.
+/// Same branches as [`status_line`], one to one.
+pub fn wa_status(
+    target: &WaTarget,
+    lookup: Option<&LookupState>,
+    presence: Option<(bool, Option<i64>)>,
+) -> Option<WaStatus> {
+    let on = |presence: Option<(bool, Option<i64>)>| match presence {
+        Some((true, _)) => WaStatus::Online,
+        Some((false, Some(at_ms))) => WaStatus::LastSeen { at_ms },
+        _ => WaStatus::OnWhatsApp,
+    };
+    match target {
+        WaTarget::None => None,
+        WaTarget::NeedsCountryCode => Some(WaStatus::NeedsCountryCode),
+        WaTarget::Chat(_) => Some(on(presence)),
+        WaTarget::Number(_) => Some(match lookup {
+            None | Some(LookupState::Checking) => WaStatus::Checking,
+            Some(LookupState::Failed) => WaStatus::CheckFailed,
+            Some(LookupState::Done(users)) => {
+                if users.iter().any(|u| u.on_whatsapp) {
+                    on(presence)
+                } else {
+                    WaStatus::NotOnWhatsApp
+                }
+            }
+        }),
+    }
+}
+
 /// The contacts that get the WhatsApp mark in the list: some number of theirs
 /// is the number of a known 1:1 chat. Each maps to that chat's JID. A number
 /// is compared in its E.164 form by the shared caller-ID rules (F39,
@@ -355,6 +405,68 @@ mod tests {
         );
         let chat = WaTarget::Chat("905321234567@s.whatsapp.net".into());
         assert_eq!(s(&chat, None, None).as_deref(), Some("On WhatsApp"));
+    }
+
+    #[test]
+    fn wa_status_covers_every_branch() {
+        let n = number("905321234567@s.whatsapp.net");
+        let chat = WaTarget::Chat("905321234567@s.whatsapp.net".into());
+        let yes = LookupState::Done(vec![user("905321234567@s.whatsapp.net", true)]);
+        let no = LookupState::Done(vec![user("905321234567@s.whatsapp.net", false)]);
+        let s = wa_status;
+        assert_eq!(s(&WaTarget::None, None, None), None);
+        assert_eq!(
+            s(&WaTarget::NeedsCountryCode, None, None),
+            Some(WaStatus::NeedsCountryCode)
+        );
+        assert_eq!(s(&n, None, None), Some(WaStatus::Checking));
+        assert_eq!(
+            s(&n, Some(&LookupState::Checking), None),
+            Some(WaStatus::Checking)
+        );
+        assert_eq!(
+            s(&n, Some(&LookupState::Failed), None),
+            Some(WaStatus::CheckFailed)
+        );
+        assert_eq!(s(&n, Some(&no), None), Some(WaStatus::NotOnWhatsApp));
+        assert_eq!(s(&n, Some(&yes), None), Some(WaStatus::OnWhatsApp));
+        assert_eq!(
+            s(&n, Some(&yes), Some((true, None))),
+            Some(WaStatus::Online)
+        );
+        assert_eq!(
+            s(&n, Some(&yes), Some((false, Some(5)))),
+            Some(WaStatus::LastSeen { at_ms: 5 })
+        );
+        assert_eq!(
+            s(&n, Some(&yes), Some((false, None))),
+            Some(WaStatus::OnWhatsApp)
+        );
+        assert_eq!(s(&chat, None, None), Some(WaStatus::OnWhatsApp));
+        assert_eq!(
+            s(&chat, None, Some((false, Some(9)))),
+            Some(WaStatus::LastSeen { at_ms: 9 })
+        );
+        // A "not on WhatsApp" number says nothing about presence.
+        assert_eq!(
+            s(&n, Some(&no), Some((true, None))),
+            Some(WaStatus::NotOnWhatsApp)
+        );
+    }
+
+    #[test]
+    fn wa_status_serialises_with_a_kind_tag() {
+        let json = |s: WaStatus| serde_json::to_string(&s).unwrap();
+        assert_eq!(json(WaStatus::OnWhatsApp), r#"{"kind":"on_whatsapp"}"#);
+        assert_eq!(
+            json(WaStatus::LastSeen { at_ms: 7 }),
+            r#"{"kind":"last_seen","at_ms":7}"#
+        );
+        assert_eq!(json(WaStatus::CheckFailed), r#"{"kind":"check_failed"}"#);
+        assert_eq!(
+            json(WaStatus::NeedsCountryCode),
+            r#"{"kind":"needs_country_code"}"#
+        );
     }
 
     #[test]

@@ -1,1 +1,1 @@
-{"ok":{"lookup_request":[],"jid":null,"chips":[false],"status_line":"Add the country code to check WhatsApp","number_jids":[null]}}
+{"ok":{"lookup_request":[],"jid":null,"chips":[false],"status":{"kind":"needs_country_code"},"status_line":"Add the country code to check WhatsApp","number_jids":[null]}}

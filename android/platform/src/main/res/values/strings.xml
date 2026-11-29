@@ -51,4 +51,25 @@
     <string name="alarm_text">You crossed the line</string>
     <string name="alarm_dismiss">Dismiss</string>
     <string name="alarm_snooze">Snooze</string>
+    <!-- Phone number types (ContactsContract Phone.TYPE_*): our own words, the provider's are English on some ROMs. -->
+    <string name="phone_type_home">Home</string>
+    <string name="phone_type_mobile">Mobile</string>
+    <string name="phone_type_work">Work</string>
+    <string name="phone_type_fax_work">Work fax</string>
+    <string name="phone_type_fax_home">Home fax</string>
+    <string name="phone_type_pager">Pager</string>
+    <string name="phone_type_other">Other</string>
+    <string name="phone_type_callback">Callback</string>
+    <string name="phone_type_car">Car</string>
+    <string name="phone_type_company_main">Company main</string>
+    <string name="phone_type_isdn">ISDN</string>
+    <string name="phone_type_main">Main</string>
+    <string name="phone_type_other_fax">Other fax</string>
+    <string name="phone_type_radio">Radio</string>
+    <string name="phone_type_telex">Telex</string>
+    <string name="phone_type_tty_tdd">TTY/TDD</string>
+    <string name="phone_type_work_mobile">Work mobile</string>
+    <string name="phone_type_work_pager">Work pager</string>
+    <string name="phone_type_assistant">Assistant</string>
+    <string name="phone_type_mms">MMS</string>
 </resources>

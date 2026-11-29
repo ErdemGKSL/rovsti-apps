@@ -105,6 +105,19 @@ internal object SampleCards {
                 ),
         )
 
+    /**
+     * [elif] as a Turkish phone's provider reads it: the labels come from `PhoneTypeLabel` ("İş", "Cep"), not English
+     * words (the in-memory provider passes labels through, the real one asks `PhoneTypeLabel`).
+     */
+    val elifTr =
+        elif.copy(
+            numbers =
+                listOf(
+                    DraftField("+90 212 555 00 11", FieldKind.Work, label = "İş"),
+                    DraftField("+90 533 765 43 21", FieldKind.Mobile, label = "Cep"),
+                ),
+        )
+
     /** Two numbers and no default, with a photo. */
     val zeynep =
         ContactDraft(
@@ -119,6 +132,8 @@ internal object SampleCards {
         )
 
     val all = listOf(ayse, burak, elif, ContactDraft(id = 4, given = "Mehmet", family = "Öz"), zeynep)
+
+    val allTr = all.map { if (it.id == elif.id) elifTr else it }
 
     val groups = listOf(Group(id = 10, title = "Family"))
 

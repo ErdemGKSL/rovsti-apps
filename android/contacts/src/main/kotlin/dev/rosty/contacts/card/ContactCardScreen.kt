@@ -267,6 +267,8 @@ fun ContactCardScreen(
                                         )
                                     },
                                     titleColor = RostyTheme.colors.accent,
+                                    // The row's only text: a long Turkish or large-font label wraps to a second line.
+                                    titleMaxLines = 2,
                                     onClick = { onAction(ContactCardAction.OpenInContacts) },
                                     modifier = Modifier.testTag(CardTags.OpenInContacts),
                                 )
@@ -404,7 +406,10 @@ private fun Hero(
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        header.presence?.let {
+        header.presence?.let { presence ->
+            // The row line is lower case ("online"); under the name it starts with a capital in the phone's language.
+            val locale = androidx.compose.ui.platform.LocalLocale.current.platformLocale
+            val shown = presence.text().replaceFirstChar { it.titlecase(locale) }
             Row(
                 Modifier.padding(top = Spacing.xs).testTag(CardTags.Presence),
                 verticalAlignment = Alignment.CenterVertically,
@@ -412,7 +417,7 @@ private fun Hero(
             ) {
                 SourceGlyph(MessageSource.WhatsApp, contentDescription = null)
                 RostyText(
-                    it,
+                    shown,
                     style = type.subheadline,
                     color = colors.labelSecondary,
                     maxLines = 1,

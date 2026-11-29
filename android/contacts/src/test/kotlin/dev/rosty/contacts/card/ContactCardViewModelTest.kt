@@ -187,8 +187,8 @@ class ContactCardViewModelTest {
         val wa = FakeCardWa(linked = true, chatUsers = listOf("905337654321"))
         val r = rig(3) { CardRig(3, wa = wa) }
         wa.updates.tryEmit(WaPresence(available = true))
-        val state = r.stateWhere { it.header?.presence == "Online" }
-        assertEquals("Online", state.header?.presence)
+        val state = r.stateWhere { it.header?.presence == UiText.Res(R.string.contacts_wa_online) }
+        assertEquals(UiText.Res(R.string.contacts_wa_online), state.header?.presence)
         assertTrue("no lookup when a chat already matches", wa.lookups.isEmpty())
         assertEquals(listOf("905337654321@s.whatsapp.net"), wa.subscriptions.distinct())
         assertEquals("905337654321@s.whatsapp.net", state.waJid)

@@ -7,8 +7,8 @@ use crate::envelope::FfiError;
 use crate::op;
 use crate::ops::registry::{Case, OpSpec};
 use rosty_app_core::contacts::whatsapp::{
-    LookupState, WaPanel, e164_numbers, marked_contacts, number_jid, profile_lines, status_line,
-    wa_chip_index,
+    LookupState, WaPanel, WaStatus, e164_numbers, marked_contacts, number_jid, profile_lines,
+    status_line, wa_chip_index, wa_status,
 };
 use rosty_core::wire::WireContact;
 use rosty_wa_proto::{WaProfile, WaUser};
@@ -125,6 +125,9 @@ struct CardAns {
     jid: Option<String>,
     /// One flag per number: that row carries a WhatsApp chip.
     chips: Vec<bool>,
+    /// What the line says, as a kind the app words in the phone's language.
+    status: Option<WaStatus>,
+    /// The same line in English: kept one release for old fixtures, dropped in E8.6.
     status_line: Option<String>,
     /// One entry per number: its JID when it is on WhatsApp.
     number_jids: Vec<Option<String>>,
@@ -162,6 +165,7 @@ fn card(mut req: CardReq) -> Result<CardAns, FfiError> {
         lookup_request: panel.lookup_request(req.id, &req.numbers),
         jid: panel.jid(req.id, &req.numbers),
         chips: wa_chip_index(&number_jids),
+        status: wa_status(&target, lookup, presence),
         status_line: status_line(&target, lookup, presence, req.now_ms, req.offset_s),
         number_jids,
     })

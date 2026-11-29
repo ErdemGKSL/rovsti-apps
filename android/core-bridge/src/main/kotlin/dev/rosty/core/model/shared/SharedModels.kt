@@ -178,7 +178,10 @@ data class CountryLineRequest(
 
 @Serializable
 data class CountryLineAnswer(
+    /** The English name of the country, kept for old fixtures; word it with [iso] instead. */
     val line: String?,
+    /** The country's ISO 3166 code (`"DE"`); the app names it in the phone's language. */
+    val iso: String? = null,
 )
 
 @Serializable

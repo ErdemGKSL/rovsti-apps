@@ -1,1 +1,1 @@
-{"ok":{"lookup_request":[],"jid":"905321234567@s.whatsapp.net","chips":[true],"status_line":"last seen today at 16:13","number_jids":["905321234567@s.whatsapp.net"]}}
+{"ok":{"lookup_request":[],"jid":"905321234567@s.whatsapp.net","chips":[true],"status":{"kind":"last_seen","at_ms":1789996400000},"status_line":"last seen today at 16:13","number_jids":["905321234567@s.whatsapp.net"]}}

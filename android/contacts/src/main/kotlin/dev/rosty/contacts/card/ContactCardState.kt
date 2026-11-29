@@ -131,7 +131,7 @@ data class CardHeader(
     val orgLine: String?,
     val photoUri: String?,
     /** The presence line under the name ("Online", "Last seen today at 14:02"); null when WhatsApp says nothing. */
-    val presence: String?,
+    val presence: UiText?,
     val starred: Boolean,
     val isMyCard: Boolean = false,
     /** On the emergency list: the "..." menu offers Remove instead of Add. */

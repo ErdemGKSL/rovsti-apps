@@ -532,4 +532,14 @@
     <string name="contacts_call_options">Call options</string>
     <string name="contacts_call_dialer_fallback">Could not call directly. The dialer is open.</string>
     <string name="contacts_install_phone">Install Rosty Phone to call on WhatsApp</string>
+    <!-- The WhatsApp line of the card (Rust answers a kind, these are its words) -->
+    <string name="contacts_wa_on">On WhatsApp</string>
+    <string name="contacts_wa_online">online</string>
+    <string name="contacts_wa_last_seen_today">last seen today at %1$s</string>
+    <string name="contacts_wa_last_seen_yesterday">last seen yesterday at %1$s</string>
+    <string name="contacts_wa_last_seen_date">last seen %1$s at %2$s</string>
+    <string name="contacts_wa_checking">Checking…</string>
+    <string name="contacts_wa_not_on">Not on WhatsApp</string>
+    <string name="contacts_wa_check_failed">Can\'t check WhatsApp right now</string>
+    <string name="contacts_wa_needs_country_code">Add the country code to check WhatsApp</string>
 </resources>

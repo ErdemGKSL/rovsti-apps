@@ -194,6 +194,189 @@ pub const COUNTRIES: &[(&str, &str)] = &[
     ("998", "Uzbekistan"),
 ];
 
+/// ISO 3166 alpha-2 code per calling code, in the order of [`COUNTRIES`] (a shared code names its main
+/// country: "1" is `US`, "7" is `RU`). The phone words the country in its own language from this.
+const ISO: &[&str] = &[
+    "US", // 1
+    "EG", // 20
+    "SS", // 211
+    "MA", // 212
+    "DZ", // 213
+    "TN", // 216
+    "LY", // 218
+    "GM", // 220
+    "SN", // 221
+    "MR", // 222
+    "ML", // 223
+    "GN", // 224
+    "CI", // 225
+    "BF", // 226
+    "NE", // 227
+    "TG", // 228
+    "BJ", // 229
+    "MU", // 230
+    "LR", // 231
+    "SL", // 232
+    "GH", // 233
+    "NG", // 234
+    "TD", // 235
+    "CF", // 236
+    "CM", // 237
+    "CV", // 238
+    "ST", // 239
+    "GQ", // 240
+    "GA", // 241
+    "CG", // 242
+    "CD", // 243
+    "AO", // 244
+    "GW", // 245
+    "SC", // 248
+    "SD", // 249
+    "RW", // 250
+    "ET", // 251
+    "SO", // 252
+    "DJ", // 253
+    "KE", // 254
+    "TZ", // 255
+    "UG", // 256
+    "BI", // 257
+    "MZ", // 258
+    "ZM", // 260
+    "MG", // 261
+    "RE", // 262
+    "ZW", // 263
+    "NA", // 264
+    "MW", // 265
+    "LS", // 266
+    "BW", // 267
+    "SZ", // 268
+    "KM", // 269
+    "ZA", // 27
+    "GR", // 30
+    "NL", // 31
+    "BE", // 32
+    "FR", // 33
+    "ES", // 34
+    "GI", // 350
+    "PT", // 351
+    "LU", // 352
+    "IE", // 353
+    "IS", // 354
+    "AL", // 355
+    "MT", // 356
+    "CY", // 357
+    "FI", // 358
+    "BG", // 359
+    "HU", // 36
+    "LT", // 370
+    "LV", // 371
+    "EE", // 372
+    "MD", // 373
+    "AM", // 374
+    "BY", // 375
+    "AD", // 376
+    "MC", // 377
+    "SM", // 378
+    "UA", // 380
+    "RS", // 381
+    "ME", // 382
+    "XK", // 383
+    "HR", // 385
+    "SI", // 386
+    "BA", // 387
+    "MK", // 389
+    "IT", // 39
+    "RO", // 40
+    "CH", // 41
+    "CZ", // 420
+    "SK", // 421
+    "LI", // 423
+    "AT", // 43
+    "GB", // 44
+    "DK", // 45
+    "SE", // 46
+    "NO", // 47
+    "PL", // 48
+    "DE", // 49
+    "GT", // 502
+    "SV", // 503
+    "HN", // 504
+    "NI", // 505
+    "CR", // 506
+    "PA", // 507
+    "HT", // 509
+    "PE", // 51
+    "MX", // 52
+    "CU", // 53
+    "AR", // 54
+    "BR", // 55
+    "CL", // 56
+    "CO", // 57
+    "VE", // 58
+    "BO", // 591
+    "GY", // 592
+    "EC", // 593
+    "PY", // 595
+    "SR", // 597
+    "UY", // 598
+    "MY", // 60
+    "AU", // 61
+    "ID", // 62
+    "PH", // 63
+    "NZ", // 64
+    "SG", // 65
+    "TH", // 66
+    "TL", // 670
+    "BN", // 673
+    "PG", // 675
+    "TO", // 676
+    "SB", // 677
+    "VU", // 678
+    "FJ", // 679
+    "WS", // 685
+    "RU", // 7
+    "JP", // 81
+    "KR", // 82
+    "VN", // 84
+    "HK", // 852
+    "MO", // 853
+    "KH", // 855
+    "LA", // 856
+    "CN", // 86
+    "BD", // 880
+    "TW", // 886
+    "TR", // 90
+    "IN", // 91
+    "PK", // 92
+    "AF", // 93
+    "LK", // 94
+    "MM", // 95
+    "MV", // 960
+    "LB", // 961
+    "JO", // 962
+    "SY", // 963
+    "IQ", // 964
+    "KW", // 965
+    "SA", // 966
+    "YE", // 967
+    "OM", // 968
+    "PS", // 970
+    "AE", // 971
+    "IL", // 972
+    "BH", // 973
+    "QA", // 974
+    "BT", // 975
+    "MN", // 976
+    "NP", // 977
+    "IR", // 98
+    "TJ", // 992
+    "TM", // 993
+    "AZ", // 994
+    "GE", // 995
+    "KG", // 996
+    "UZ", // 998
+];
+
 /// Exact lookup of a calling code without the `+`.
 pub fn country_of_cc(cc: &str) -> Option<Country> {
     COUNTRIES
@@ -226,9 +409,22 @@ pub fn foreign_country(raw: &str, home_cc: Option<&str>) -> Option<Country> {
     (home != Some(country.cc)).then_some(country)
 }
 
+/// The ISO 3166 alpha-2 code of the country behind a calling code (`"90"` is `"TR"`).
+pub fn iso_of_cc(cc: &str) -> Option<&'static str> {
+    COUNTRIES
+        .binary_search_by(|(c, _)| (*c).cmp(cc))
+        .ok()
+        .and_then(|i| ISO.get(i).copied())
+}
+
 /// Caption for a number from abroad, for example `Germany`.
 pub fn country_line(raw: &str, home_cc: Option<&str>) -> Option<String> {
     foreign_country(raw, home_cc).map(|c| c.name.to_owned())
+}
+
+/// The ISO code of a number from abroad (`"DE"`), so the phone can name the country in its own language.
+pub fn country_iso(raw: &str, home_cc: Option<&str>) -> Option<&'static str> {
+    foreign_country(raw, home_cc).and_then(|c| iso_of_cc(c.cc))
 }
 
 #[cfg(test)]
@@ -289,6 +485,20 @@ mod tests {
             Some("Germany")
         );
         assert_eq!(country_line("+49 30 1234567", Some("49")), None);
+    }
+
+    #[test]
+    fn every_calling_code_has_an_iso_code() {
+        assert_eq!(ISO.len(), COUNTRIES.len());
+        assert!(
+            ISO.iter()
+                .all(|i| i.len() == 2 && i.chars().all(|c| c.is_ascii_uppercase()))
+        );
+        assert_eq!(iso_of_cc("90"), Some("TR"));
+        assert_eq!(iso_of_cc("49"), Some("DE"));
+        assert_eq!(iso_of_cc("999"), None);
+        assert_eq!(country_iso("+49 30 1234567", Some("90")), Some("DE"));
+        assert_eq!(country_iso("+49 30 1234567", Some("49")), None);
     }
 
     #[test]

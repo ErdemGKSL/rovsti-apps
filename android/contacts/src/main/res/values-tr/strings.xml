@@ -532,4 +532,14 @@
     <string name="contacts_call_options">Arama seçenekleri</string>
     <string name="contacts_call_dialer_fallback">Doğrudan aranamadı. Çevirici açıldı.</string>
     <string name="contacts_install_phone">WhatsApp\'ta aramak için Rosty Telefon\'u yükleyin</string>
+    <!-- The WhatsApp line of the card (Rust answers a kind, these are its words) -->
+    <string name="contacts_wa_on">WhatsApp\'ta</string>
+    <string name="contacts_wa_online">çevrimiçi</string>
+    <string name="contacts_wa_last_seen_today">son görülme bugün %1$s</string>
+    <string name="contacts_wa_last_seen_yesterday">son görülme dün %1$s</string>
+    <string name="contacts_wa_last_seen_date">son görülme %1$s %2$s</string>
+    <string name="contacts_wa_checking">Denetleniyor…</string>
+    <string name="contacts_wa_not_on">WhatsApp\'ta değil</string>
+    <string name="contacts_wa_check_failed">WhatsApp şu an denetlenemiyor</string>
+    <string name="contacts_wa_needs_country_code">WhatsApp\'ı denetlemek için ülke kodunu ekleyin</string>
 </resources>

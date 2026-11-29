@@ -75,6 +75,8 @@ fun realWaDownloads(container: MessagesContainer): WaDownloads =
         wake = WaOutboxWork(container.context),
         ram = MemfdRamFiles(),
         requests = container.waGate,
+        // E6-WA R7: an expired link is asked again from the sender's phone (Rust's machine).
+        retryStep = { container.waOps.mediaRetryStep(it).getOrNull() },
     )
 
 /**

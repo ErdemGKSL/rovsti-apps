@@ -131,6 +131,10 @@ class ConversationActions(
     val onBack: () -> Unit,
     val onSend: (String) -> Unit,
     val onLoadOlder: () -> Unit,
+    /** E6-WA R7: a tap on a tappable read-only composer line ("Tap to unblock"). */
+    val onComposerNotice: () -> Unit = {},
+    /** E6-WA R7: the row above the oldest message while older history is read; null: none. */
+    val historyRow: (@androidx.compose.runtime.Composable () -> Unit)? = null,
     val onBubbleTap: (BubbleUi) -> Unit = {},
     val menuFor: (BubbleUi) -> ImmutableList<MenuItem>,
     val onAvatar: () -> Unit = {},
@@ -338,6 +342,9 @@ fun ConversationScreen(
                             }
                         }
                     }
+                    actions.historyRow?.let { history ->
+                        item(key = "history", contentType = "history") { history() }
+                    }
                     if (state.hasOlder) {
                         item(key = "older", contentType = "older") {
                             Box(Modifier.fillMaxWidth().padding(Spacing.s), contentAlignment = Alignment.Center) {
@@ -515,7 +522,20 @@ fun ConversationScreen(
                     is ComposerMode.ReadOnly -> {
                         RostyText(
                             mode.reason,
-                            modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(Spacing.l),
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .then(
+                                        if (mode.tappable) {
+                                            Modifier.clickable(
+                                                role = androidx.compose.ui.semantics.Role.Button,
+                                                onClick = actions.onComposerNotice,
+                                            )
+                                        } else {
+                                            Modifier
+                                        },
+                                    ).navigationBarsPadding()
+                                    .padding(Spacing.l),
                             style = RostyTheme.type.footnote,
                             color = RostyTheme.colors.labelSecondary,
                             textAlign = TextAlign.Center,

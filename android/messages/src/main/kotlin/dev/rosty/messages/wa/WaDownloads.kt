@@ -75,7 +75,17 @@ class WaDownloads(
      */
     val ram: WaRamFiles? = null,
     private val requests: WaRequestGate? = null,
+    /**
+     * E6-WA R7: one step of Rust's expired-media machine (`wa.media_retry_step`); null: an expired link is simply
+     * gone, as before.
+     */
+    private val retryStep: (suspend (dev.rosty.core.model.wa.MediaRetryStepRequest) -> dev.rosty.core.model.wa.MediaRetryStepAnswer?)? = null,
 ) {
+    private val retryState = MutableStateFlow<Map<String, String>>(emptyMap())
+
+    /** E6-WA R7: messages whose expired media is being asked again, or could not be (`asking`, `gone`, ...). */
+    val retries: StateFlow<Map<String, String>> = retryState.asStateFlow()
+
     private val worker = Mutex()
     private val gate = Any()
     private var queuedPass: Job? = null
@@ -186,6 +196,8 @@ class WaDownloads(
         store: WaSyncStore,
         ref: WaMediaRef,
     ): Boolean {
+        // E6-WA R7: a tap on an expired file asks the sender's phone again (unless it is being asked right now).
+        if (retryState.value[ref.id] != "asking") retryState.update { it - ref.id }
         val asked = store.enqueueMedia(ref.chat, ref.id, now(), tap = true, freeBytes = freeBytes()).getOrNull()
         return asked?.queued == true
     }
@@ -263,10 +275,14 @@ class WaDownloads(
                     ?.media
                     ?.fileName
             val target = target(store.instanceId, item, name)
+            var got = requests?.download { remote.media(item.id) } ?: remote.media(item.id)
+            val expired = (got as? Outcome.Err)?.error?.reason == "media_expired"
+            if (expired && retryStep != null && item.id !in retryState.value) got = reuploaded(item, got)
             val outcome =
-                when (val got = requests?.download { remote.media(item.id) } ?: remote.media(item.id)) {
+                when (got) {
                     is Outcome.Err -> {
                         RostyLog.w(TAG, "download failed: ${got.error.message}")
+                        // An expired file the sender's phone could not give again is gone too ([retries] says why).
                         if (got.error is RustError.NotFound) {
                             WaSyncFetched.Gone(got.error.message)
                         } else {
@@ -297,6 +313,44 @@ class WaDownloads(
             active.update { it - item.id }
             publishBusy()
         }
+    }
+
+    /**
+     * The link of [item] expired on WhatsApp's servers: the sender's phone is asked to upload it again (Rust's
+     * machine decides; the gateway waits about 30 s), then it downloads once more. [retries] shows each phase.
+     */
+    private suspend fun reuploaded(
+        item: WaSyncMediaEntry,
+        failed: Outcome<BytesAnswer>,
+    ): Outcome<BytesAnswer> {
+        val step = retryStep ?: return failed
+        var retry = dev.rosty.core.model.wa.MediaRetry()
+
+        suspend fun next(event: dev.rosty.core.model.wa.MediaRetryEvent): String? {
+            val answer = step(dev.rosty.core.model.wa.MediaRetryStepRequest(retry, event)) ?: return null
+            retry = answer.retry
+            retryState.update { it + (item.id to answer.retry.phase) }
+            return answer.effect
+        }
+        var effect = next(dev.rosty.core.model.wa.MediaRetryEvent("download_failed", expired = true, nowMs = now()))
+        while (effect == "ask_reupload") {
+            val state =
+                when (val asked = remote.reuploadMedia(item.chat, item.id)) {
+                    is Outcome.Ok -> asked.value
+                    is Outcome.Err -> if (asked.error is RustError.NotFound) "not_found" else "failed"
+                }
+            effect = next(dev.rosty.core.model.wa.MediaRetryEvent("answered", answer = state.takeIf { it in ANSWERS } ?: "failed"))
+            if (effect == "download") {
+                val again = remote.media(item.id)
+                if (again is Outcome.Ok) {
+                    retryState.update { it - item.id }
+                    return again
+                }
+                val stillExpired = (again as? Outcome.Err)?.error?.reason == "media_expired"
+                effect = next(dev.rosty.core.model.wa.MediaRetryEvent("download_failed", expired = stillExpired, nowMs = now()))
+            }
+        }
+        return failed
     }
 
     private fun target(
@@ -534,3 +588,6 @@ class WaDownloads(
             }
     }
 }
+
+/** The re-upload answers the machine knows. */
+private val ANSWERS = setOf("ok", "not_found", "failed", "timeout")

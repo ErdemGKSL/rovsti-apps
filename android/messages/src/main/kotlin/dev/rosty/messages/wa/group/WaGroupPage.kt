@@ -48,6 +48,7 @@ import dev.rosty.messages.R
 import dev.rosty.messages.compose.NewConversationViewModel
 import dev.rosty.messages.settings.findComponentActivity
 import dev.rosty.messages.theme.GroupMetrics
+import dev.rosty.messages.wa.account.confirmBlock
 import dev.rosty.messages.wa.presentWaTimer
 import dev.rosty.messages.wa.rememberWaThreadViewModel
 import dev.rosty.messages.wa.timerLabel
@@ -262,6 +263,15 @@ private suspend fun OverlayController.presentMember(
         items +=
             ActionSheetAction(res.getString(R.string.wa_group_remove_member), destructive = true) {
                 model.members("remove", listOf(member.jid))
+            }
+    }
+    // E6-WA R7: blocking a member blocks the person, not the group (the group's composer stays).
+    if (!member.me) {
+        val blocked = container.waAccount.isBlocked(member.jid)
+        val controller = this
+        items +=
+            ActionSheetAction(res.getString(if (blocked) R.string.wa_unblock else R.string.wa_block), destructive = !blocked) {
+                controller.confirmBlock(res, container, member.jid, null, member.name, block = !blocked)
             }
     }
     present(

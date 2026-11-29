@@ -1,4 +1,5 @@
 uses-permission android.permission.ACCESS_NETWORK_STATE
+uses-permission android.permission.CALL_PHONE
 uses-permission android.permission.FOREGROUND_SERVICE
 uses-permission android.permission.FOREGROUND_SERVICE_DATA_SYNC
 uses-permission android.permission.INTERNET

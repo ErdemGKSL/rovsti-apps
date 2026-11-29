@@ -25,6 +25,14 @@ object RostyIcons {
         }
     }
 
+    val ChevronDown: ImageVector by lazy {
+        stroked("ChevronDown") {
+            moveTo(5f, 9f)
+            lineTo(12f, 16f)
+            lineTo(19f, 9f)
+        }
+    }
+
     val Back: ImageVector by lazy {
         stroked("Back") {
             moveTo(15f, 5f)

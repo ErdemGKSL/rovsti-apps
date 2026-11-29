@@ -527,4 +527,9 @@
     <string name="card_studio_share_still">Share as still image</string>
     <string name="card_studio_save_still">Save as still image</string>
     <string name="card_studio_cant_share">Couldn\'t share the card</string>
+    <string name="contacts_call_wa_voice">WhatsApp voice call</string>
+    <string name="contacts_call_wa_video">WhatsApp video call</string>
+    <string name="contacts_call_options">Call options</string>
+    <string name="contacts_call_dialer_fallback">Could not call directly. The dialer is open.</string>
+    <string name="contacts_install_phone">Install Rosty Phone to call on WhatsApp</string>
 </resources>

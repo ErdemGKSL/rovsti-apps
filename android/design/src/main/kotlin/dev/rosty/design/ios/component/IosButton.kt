@@ -11,8 +11,9 @@ package dev.rosty.design.ios.component
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -105,6 +106,7 @@ private fun metricsFor(size: IosControlSize): ButtonMetrics =
  * while [Plain][IosButtonStyle.Plain] keeps the primary label colour — which is what
  * iOS does.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun IosButton(
     onClick: () -> Unit,
@@ -117,6 +119,7 @@ fun IosButton(
     enabled: Boolean = true,
     controlSize: IosControlSize = IosTheme.controlSize,
     debugTag: String? = null,
+    onLongClick: (() -> Unit)? = null,
     content: @Composable RowScope.() -> Unit,
 ) {
     val colors = IosTheme.colors
@@ -251,11 +254,12 @@ fun IosButton(
                 .scale(pressScale)
                 .then(sizeModifier)
                 .then(surface)
-                .clickable(
+                .combinedClickable(
                     interactionSource = interactionSource,
                     indication = null,
                     enabled = enabled,
                     role = Role.Button,
+                    onLongClick = onLongClick,
                     onClick = onClick,
                 ).then(
                     if (hasChrome && borderShape != IosButtonBorderShape.Circle) {

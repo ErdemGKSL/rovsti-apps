@@ -7,6 +7,10 @@ internal object CardMetrics {
     val CapsuleHeight = 56.dp
     val HeroAvatar = 88.dp
     val CapsuleIcon = 22.dp
+
+    /** The chevron after "Call", and the width of its own hit zone (the zone is the capsule tall, 56 dp). */
+    val CapsuleChevron = 11.dp
+    val ChevronZoneWidth = 32.dp
     val CapsuleLabelGap = 2.dp
     val NoGap = 0.dp
     val TagRadius = 6.dp

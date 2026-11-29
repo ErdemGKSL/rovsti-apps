@@ -170,10 +170,12 @@ class AppPermissions(
                 handoffUses = true,
                 waLinkUses = true,
                 // work-runtime (the people sync, X.1b) merges these four; androidx.biometric the prompt's USE_BIOMETRIC
-                // (the WhatsApp vault, plans/wa-vault.md 13.3).
+                // (the WhatsApp vault, plans/wa-vault.md 13.3). CALL_PHONE is declared for the card's Call capsule
+                // (CallStarter asks for it in place on the first tap, so it has no group row).
                 libraryPermissions =
                     setOf(
                         "android.permission.ACCESS_NETWORK_STATE",
+                        Manifest.permission.CALL_PHONE,
                         Manifest.permission.FOREGROUND_SERVICE,
                         Manifest.permission.RECEIVE_BOOT_COMPLETED,
                         Manifest.permission.WAKE_LOCK,

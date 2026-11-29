@@ -527,4 +527,9 @@
     <string name="card_studio_share_still">Sabit görsel olarak paylaş</string>
     <string name="card_studio_save_still">Sabit görsel olarak kaydet</string>
     <string name="card_studio_cant_share">Kart paylaşılamadı</string>
+    <string name="contacts_call_wa_voice">WhatsApp sesli arama</string>
+    <string name="contacts_call_wa_video">WhatsApp görüntülü arama</string>
+    <string name="contacts_call_options">Arama seçenekleri</string>
+    <string name="contacts_call_dialer_fallback">Doğrudan aranamadı. Çevirici açıldı.</string>
+    <string name="contacts_install_phone">WhatsApp\'ta aramak için Rosty Telefon\'u yükleyin</string>
 </resources>

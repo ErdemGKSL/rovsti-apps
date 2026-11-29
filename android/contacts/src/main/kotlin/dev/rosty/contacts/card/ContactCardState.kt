@@ -34,6 +34,8 @@ data class CardCapsule(
     val kind: CapsuleKind,
     val label: UiText,
     val enabled: Boolean = true,
+    /** The Call capsule offers more than one way to call (several numbers or WhatsApp): it shows a chevron. */
+    val options: Boolean = false,
 )
 
 /** What one entry of a field's long-press menu does. The view model runs it; the screen only draws the labels. */
@@ -185,6 +187,19 @@ sealed interface ContactCardAction {
 
     data object WhatsApp : ContactCardAction
 
+    /** The Call capsule's long press or chevron: the call-source sheet. */
+    data object CallOptions : ContactCardAction
+
+    /** A row of the call-source sheet: call this number. */
+    data class CallNumber(
+        val raw: String,
+    ) : ContactCardAction
+
+    /** "WhatsApp voice call" / "WhatsApp video call" of the call-source sheet. */
+    data class CallWhatsApp(
+        val video: Boolean,
+    ) : ContactCardAction
+
     data object Email : ContactCardAction
 
     data object Edit : ContactCardAction
@@ -264,8 +279,23 @@ sealed interface ContactCardEffect {
         val name: String,
     ) : ContactCardEffect
 
-    data class PickNumber(
+    /** Place a cellular call to [number] now (the entry asks for CALL_PHONE when it has to). */
+    data class Call(
+        val number: String,
+    ) : ContactCardEffect
+
+    /** A WhatsApp call handed to Rosty Phone. */
+    data class WaCall(
+        val jid: String,
+        val name: String,
+        val video: Boolean,
+    ) : ContactCardEffect
+
+    /** Open the call-source sheet: one row per number, then WhatsApp voice and video when [waJid] is set. */
+    data class CallSource(
         val choices: ImmutableList<CallChoice>,
+        val waJid: String?,
+        val name: String,
     ) : ContactCardEffect
 
     data class OpenEditor(

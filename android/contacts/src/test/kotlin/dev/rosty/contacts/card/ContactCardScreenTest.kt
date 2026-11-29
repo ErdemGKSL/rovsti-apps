@@ -128,10 +128,11 @@ class ContactCardScreenTest : ShotTest() {
         assertEquals(ContactCardAction.Tap(FieldOp.Dial("+90 532 111 22 33")), harness.actions.last())
     }
 
-    @Test fun theCallCapsuleStartsTheDialer() {
+    @Test fun theCallCapsulePlacesTheCall() {
         val r = rig(1)
         val state = r.ready()
         val harness = CardHarness(state)
+        shadowOf(RuntimeEnvironment.getApplication()).grantPermissions(android.Manifest.permission.CALL_PHONE)
         composeFrame { HostedCard(harness, live = r.model) }
         advance(300)
         compose.onNodeWithTag(CardTags.capsule(CapsuleKind.Call)).performClick()
@@ -142,7 +143,7 @@ class ContactCardScreenTest : ShotTest() {
             if (started == null) started = shadow.nextStartedActivity
             if (started == null) Thread.sleep(25)
         }
-        assertEquals(Intent.ACTION_DIAL, started?.action)
+        assertEquals(Intent.ACTION_CALL, started?.action)
         assertEquals("+90 532 111 22 33", started?.data?.schemeSpecificPart)
     }
 

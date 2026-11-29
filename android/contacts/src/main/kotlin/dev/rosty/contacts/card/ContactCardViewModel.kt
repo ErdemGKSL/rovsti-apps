@@ -136,6 +136,8 @@ class ContactCardViewModel(
     private val locale: (Long) -> LocaleTime = ::defaultLocale,
     private val scope: CoroutineScope,
     private val worker: CoroutineDispatcher = Dispatchers.Default,
+    /** Whether a sibling Rosty app can take a WhatsApp call (`Handoff.canStart(ACTION_WA_CALL)`). */
+    private val waCallReachable: () -> Boolean = { false },
 ) {
     private val outbox = Channel<ContactCardEffect>(Channel.UNLIMITED)
     private val me = MeOps(store, ops)
@@ -228,6 +230,18 @@ class ContactCardViewModel(
         when (action) {
             ContactCardAction.Call -> {
                 scope.launch { call() }
+            }
+
+            ContactCardAction.CallOptions -> {
+                scope.launch { callOptions() }
+            }
+
+            is ContactCardAction.CallNumber -> {
+                send(ContactCardEffect.Call(action.raw))
+            }
+
+            is ContactCardAction.CallWhatsApp -> {
+                scope.launch { waJidFor()?.let { send(ContactCardEffect.WaCall(it, nameOf(), action.video)) } }
             }
 
             ContactCardAction.Message -> {
@@ -336,28 +350,49 @@ class ContactCardViewModel(
 
     private suspend fun call() {
         val b = base.value?.getOrNull() ?: return
-        when (b.card.callTarget) {
-            CallTarget.Direct -> {
-                b.card.callIndex
-                    ?.let { b.card.numbers.getOrNull(it) }
-                    ?.let { send(ContactCardEffect.Dial(it.raw)) }
-            }
-
-            CallTarget.Choose -> {
-                send(
-                    ContactCardEffect.PickNumber(
-                        b.card.numbers
-                            .map { CallChoice(it.raw, it.display, it.label) }
-                            .toImmutableList(),
-                    ),
-                )
-            }
-
-            CallTarget.Nothing -> {
-                Unit
-            }
+        when (val plan = planOf(b, waJidFor())) {
+            is CallPlan.Cellular -> send(ContactCardEffect.Call(plan.number))
+            CallPlan.Sheet -> callOptions()
+            is CallPlan.WhatsApp -> send(ContactCardEffect.WaCall(plan.jid, b.card.name, video = false))
+            CallPlan.Nothing -> Unit
         }
     }
+
+    /** The call-source sheet: every number, and WhatsApp voice and video when they can be placed. */
+    private suspend fun callOptions() {
+        val b = base.value?.getOrNull() ?: return
+        val jid = waJidFor()?.takeIf { waCallReachable() }
+        val choices =
+            b.card.numbers
+                .map { CallChoice(it.raw, it.display, it.label) }
+                .toImmutableList()
+        if (choices.isEmpty() && jid == null) return
+        send(ContactCardEffect.CallSource(choices, jid, b.card.name))
+    }
+
+    private fun planOf(
+        b: Base,
+        jid: String?,
+    ): CallPlan {
+        val default =
+            if (b.card.callTarget == CallTarget.Direct) {
+                b.card.callIndex
+                    ?.let { b.card.numbers.getOrNull(it) }
+                    ?.raw
+            } else {
+                null
+            }
+        return callPlan(b.numbers, default, waCallReachable(), jid)
+    }
+
+    private suspend fun waJidFor(): String? = waView.first().answer?.jid
+
+    private fun nameOf(): String =
+        base.value
+            ?.getOrNull()
+            ?.card
+            ?.name
+            .orEmpty()
 
     private fun primaryNumber(): String? {
         val b = base.value?.getOrNull() ?: return null
@@ -853,11 +888,14 @@ class ContactCardViewModel(
         val hasNumber = card.numbers.isNotEmpty()
         val capsules =
             buildList {
+                val plan = planOf(b, jid)
+                val choices = callChoiceCount(b.numbers, waCallReachable(), jid)
                 add(
                     CardCapsule(
                         CapsuleKind.Call,
                         UiText.Res(R.string.emergency_call),
-                        card.callTarget != CallTarget.Nothing,
+                        plan != CallPlan.Nothing,
+                        options = choices > 1,
                     ),
                 )
                 add(CardCapsule(CapsuleKind.Message, UiText.Res(R.string.contacts_message), hasNumber))

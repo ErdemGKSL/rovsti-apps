@@ -20,6 +20,9 @@ object Handoff {
     const val ACTION_WA_CHAT = "dev.rosty.action.WA_CHAT"
     const val EXTRA_JID = "dev.rosty.extra.JID"
     const val EXTRA_NAME = "dev.rosty.extra.NAME"
+
+    /** Set on [ACTION_WA_CALL] when the call should carry video (a sibling that cannot place video ignores it). */
+    const val EXTRA_VIDEO = "dev.rosty.extra.VIDEO"
     const val PERMISSION = "dev.rosty.permission.HANDOFF"
 
     /** Class-name suffix of the permission-guarded `activity-alias` that receives hand-offs. */
@@ -83,6 +86,7 @@ object Handoff {
         action: String,
         jid: String,
         name: String,
+        video: Boolean = false,
     ): Boolean {
         if (!isHandoffAction(action) || jid.isEmpty()) return false
         return try {
@@ -92,6 +96,7 @@ object Handoff {
                     .setClassName(target.packageName, target.name)
                     .putExtra(EXTRA_JID, jid)
                     .putExtra(EXTRA_NAME, name)
+                    .apply { if (video) putExtra(EXTRA_VIDEO, true) }
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             context.startActivity(intent)
             true

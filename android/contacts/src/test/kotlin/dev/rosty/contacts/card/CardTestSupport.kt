@@ -25,7 +25,10 @@ import dev.rosty.design.overlay.OverlayController
 import dev.rosty.design.text.UiText
 import dev.rosty.design.transition.TabNavigator
 import dev.rosty.design.transition.rostySharedBounds
+import dev.rosty.platform.system.Handoff
+import dev.rosty.platform.telephony.CallStarter
 import dev.rosty.shell.RostyShell
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 
 /** Holds the page state the way the view model would and records what the screen asks for. */
@@ -54,6 +57,9 @@ internal fun HostedCard(
     list: (@Composable () -> Unit)? = null,
     callsModel: CallOptionsViewModel? = null,
     photoViewer: PhotoViewerLauncher? = null,
+    starter: CallStarter? = null,
+    handoff: ((String, String, String, Boolean) -> Boolean)? = null,
+    effects: Flow<ContactCardEffect>? = null,
 ) {
     val tabs = contactsTabItems("Contacts", "Favorites", "Groups", "Settings")
     val navigator = harness.navigator
@@ -73,7 +79,16 @@ internal fun HostedCard(
         entry<ContactsRoute.ContactCard> {
             if (live != null) {
                 val context: Context = LocalContext.current
-                ContactCardEffects(live, navigator, harness.overlays, context) {}
+                ContactCardEffects(
+                    live,
+                    navigator,
+                    harness.overlays,
+                    context,
+                    onSearch = {},
+                    starter = starter ?: remember(context) { CallStarter(context) },
+                    handoff = handoff ?: { a, j, n, v -> Handoff.start(context, a, j, n, v) },
+                    effects = effects ?: live.effects,
+                )
                 val state by live.state.collectAsState()
                 val calls by (callsModel?.state ?: MutableStateFlow<CallOptionsUiState?>(null)).collectAsState()
                 if (callsModel != null) CallOptionsEffects(callsModel, harness.overlays, context)

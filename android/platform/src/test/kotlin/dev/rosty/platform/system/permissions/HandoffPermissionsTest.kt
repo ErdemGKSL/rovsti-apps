@@ -61,6 +61,8 @@ class HandoffPermissionsTest {
             "contacts" to
                 listOf(
                     "uses-permission android.permission.ACCESS_NETWORK_STATE",
+                    // X.4: the card's Call capsule places the call at once (CallStarter).
+                    "uses-permission android.permission.CALL_PHONE",
                     "uses-permission android.permission.FOREGROUND_SERVICE",
                     // People sync v2 S11: the sync runs as a foreground worker.
                     "uses-permission android.permission.FOREGROUND_SERVICE_DATA_SYNC",

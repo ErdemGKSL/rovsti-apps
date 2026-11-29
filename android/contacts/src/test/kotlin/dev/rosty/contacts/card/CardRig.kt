@@ -185,6 +185,8 @@ internal class CardRig(
     val wa: FakeCardWa = FakeCardWa(linked = false),
     /** False: this app is not the default phone app and the system blocklist answers "unavailable". */
     canBlock: Boolean = true,
+    /** A sibling Rosty app can take a WhatsApp call (the Call sheet offers voice and video). */
+    waCallReachable: Boolean = false,
 ) {
     val scope = CoroutineScope(Dispatchers.Default)
     val repo = FakeContactsRepository(drafts, SampleCards.groups)
@@ -257,6 +259,7 @@ internal class CardRig(
                 stagingDir = staging,
                 clock = { SampleCards.NOW },
                 scope = scope,
+                waCallReachable = { waCallReachable },
             )
         val name = drafts.firstOrNull { it.id == id }?.let { "${it.given} ${it.family}".trim() }.orEmpty()
         callOptions = CallOptionsViewModel(id, provider, ops, blocklist, { name }, scope)

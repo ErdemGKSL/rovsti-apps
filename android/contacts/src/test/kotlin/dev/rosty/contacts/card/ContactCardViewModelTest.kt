@@ -243,11 +243,11 @@ class ContactCardViewModelTest {
         val r = rig(1)
         r.ready()
         r.model.onAction(ContactCardAction.Call)
-        assertEquals(ContactCardEffect.Dial("+90 532 111 22 33"), r.effect())
+        assertEquals(ContactCardEffect.Call("+90 532 111 22 33"), r.effect())
         val two = rig(5)
         two.ready()
         two.model.onAction(ContactCardAction.Call)
-        val pick = two.effect() as ContactCardEffect.PickNumber
+        val pick = two.effect() as ContactCardEffect.CallSource
         assertEquals(2, pick.choices.size)
         two.model.onAction(ContactCardAction.Message)
         assertTrue("with no default the first number is messaged", two.effect() is ContactCardEffect.Sms)

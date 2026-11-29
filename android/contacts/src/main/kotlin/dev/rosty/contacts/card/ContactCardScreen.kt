@@ -45,8 +45,10 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -62,6 +64,7 @@ import dev.rosty.design.chrome.Toolbar
 import dev.rosty.design.chrome.ToolbarAction
 import dev.rosty.design.controls.MessageSource
 import dev.rosty.design.controls.SourceGlyph
+import dev.rosty.design.haptics.LocalRostyHaptics
 import dev.rosty.design.icons.RostyIcon
 import dev.rosty.design.icons.RostyIcons
 import dev.rosty.design.ios.component.IosButton
@@ -110,6 +113,7 @@ object CardTags {
     const val Recent = "card-recent"
     const val OpenInContacts = "card-open-in-contacts"
     const val Gate = "card-recent-gate"
+    const val CallChevron = "card-call-chevron"
 
     fun capsule(kind: CapsuleKind) = "card-capsule-${kind.name.lowercase()}"
 
@@ -473,11 +477,25 @@ private fun CapsuleItem(
     val glass = LocalIosBackdrop.current != null
     val tint = if (capsule.kind == CapsuleKind.WhatsApp) colors.success else colors.accent
     val capsuleLabel = capsule.label.text()
+    val optionsLabel = stringResource(R.string.contacts_call_options)
+    val haptics = LocalRostyHaptics.current
+    val showOptions = capsule.kind == CapsuleKind.Call && capsule.options && capsule.enabled
+    val openOptions = { onAction(ContactCardAction.CallOptions) }
     Box(
         modifier
             .height(CardMetrics.CapsuleHeight)
-            .semantics { contentDescription = capsuleLabel }
-            .testTag(CardTags.capsule(capsule.kind)),
+            .semantics {
+                contentDescription = capsuleLabel
+                if (showOptions) {
+                    customActions =
+                        listOf(
+                            CustomAccessibilityAction(optionsLabel) {
+                                openOptions()
+                                true
+                            },
+                        )
+                }
+            }.testTag(CardTags.capsule(capsule.kind)),
     ) {
         IosButton(
             onClick = { onAction(capsule.kind.action()) },
@@ -487,8 +505,34 @@ private fun CapsuleItem(
             sizing = IosButtonSizing.Flexible,
             enabled = capsule.enabled,
             controlSize = IosControlSize.Large,
+            // A long press asks where the call goes (one haptic), like a Phone key's long press.
+            onLongClick =
+                if (showOptions) {
+                    {
+                        haptics.longPress()
+                        openOptions()
+                    }
+                } else {
+                    null
+                },
         ) {
-            CapsuleContent(capsule, iconsOnly, tint)
+            CapsuleContent(capsule, iconsOnly, tint, showOptions)
+        }
+        if (showOptions) {
+            // The chevron's own hit zone: 32 x 56 dp at the trailing edge of the capsule, over the button.
+            Box(
+                Modifier
+                    .align(Alignment.CenterEnd)
+                    .size(width = CardMetrics.ChevronZoneWidth, height = CardMetrics.CapsuleHeight)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        role = Role.Button,
+                        onClickLabel = optionsLabel,
+                        onClick = openOptions,
+                    ).semantics { contentDescription = optionsLabel }
+                    .testTag(CardTags.CallChevron),
+            )
         }
     }
 }
@@ -498,24 +542,40 @@ private fun RowScope.CapsuleContent(
     capsule: CardCapsule,
     iconsOnly: Boolean,
     tint: Color,
+    chevron: Boolean,
 ) {
     Column(
         Modifier.weight(1f),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        RostyIcon(capsule.kind.icon(), null, tint = tint, size = CardMetrics.CapsuleIcon)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            RostyIcon(capsule.kind.icon(), null, tint = tint, size = CardMetrics.CapsuleIcon)
+            if (iconsOnly && chevron) CapsuleChevron(tint)
+        }
         if (!iconsOnly) {
-            RostyText(
-                capsule.label.text(),
-                style = RostyTheme.type.caption1,
-                color = tint,
-                maxLines = 1,
-                overflow = TextOverflow.Clip,
-                modifier = Modifier.padding(top = CardMetrics.CapsuleLabelGap),
-            )
+            Row(
+                Modifier.padding(top = CardMetrics.CapsuleLabelGap),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                RostyText(
+                    capsule.label.text(),
+                    style = RostyTheme.type.caption1,
+                    color = tint,
+                    maxLines = 1,
+                    overflow = TextOverflow.Clip,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                if (chevron) CapsuleChevron(tint)
+            }
         }
     }
+}
+
+/** The small down chevron after "Call": the visual of the chevron zone that opens the call-source sheet. */
+@Composable
+private fun CapsuleChevron(tint: Color) {
+    RostyIcon(RostyIcons.ChevronDown, null, tint = tint, size = CardMetrics.CapsuleChevron)
 }
 
 // ---- sections

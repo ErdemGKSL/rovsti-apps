@@ -8,6 +8,7 @@ import android.net.Uri
 import android.provider.ContactsContract
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -58,11 +59,13 @@ import dev.rosty.platform.files.PickPhoto
 import dev.rosty.platform.files.ShareIntents
 import dev.rosty.platform.system.Handoff
 import dev.rosty.platform.system.permissions.PermissionGroup
+import dev.rosty.platform.telephony.CallStarter
 import dev.rosty.shell.permissions.PermissionGate
 import dev.rosty.shell.permissions.PermissionRow
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
 
 /** The card's model for one open: it lives as long as the page is composed, so every open asks WhatsApp once. */
@@ -91,6 +94,7 @@ fun rememberContactCardModel(
             shortcuts = container.shortcuts,
             stagingDir = container.context.cacheDir,
             scope = scope,
+            waCallReachable = { Handoff.canStart(container.context, Handoff.ACTION_WA_CALL) },
         )
     }
 
@@ -346,16 +350,51 @@ fun ContactCardEffects(
     onDelete: ((Long) -> Unit)? = null,
     onExport: ((ContactCardEffect.ExportVcf) -> Unit)? = null,
     onCardStudio: ((CardStudioSubject) -> Unit)? = null,
+    starter: CallStarter = remember(context) { CallStarter(context) },
+    handoff: (action: String, jid: String, name: String, video: Boolean) -> Boolean =
+        { action, jid, name, video -> Handoff.start(context, action, jid, name, video) },
+    effects: Flow<ContactCardEffect> = model.effects,
     onSearch: (String) -> Unit,
 ) {
     val latestOverlays = rememberUpdatedState(overlays)
+    // A tap on Call places the call at once. Without CALL_PHONE the first tap asks, then calls on a grant; a refusal
+    // (or a failure of ACTION_CALL) falls back to the dialer with a toast.
+    val pendingCall = remember { mutableStateOf<String?>(null) }
+    val fallbackText = stringResource(R.string.contacts_call_dialer_fallback)
+    val permission =
+        rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            val number = pendingCall.value ?: return@rememberLauncherForActivityResult
+            pendingCall.value = null
+            if (granted) {
+                if (starter.call(number) != CallStarter.Outcome.Placed) latestOverlays.value.showToast(fallbackText)
+            } else {
+                starter.dial(number)
+                latestOverlays.value.showToast(fallbackText)
+            }
+        }
+    val placeCall by rememberUpdatedState { number: String ->
+        when (starter.call(number)) {
+            CallStarter.Outcome.Placed -> {
+                Unit
+            }
+
+            CallStarter.Outcome.Dialer -> {
+                latestOverlays.value.showToast(fallbackText)
+            }
+
+            CallStarter.Outcome.NeedsPermission -> {
+                pendingCall.value = number
+                permission.launch(CallStarter.PERMISSION)
+            }
+        }
+    }
     val latestDelete = rememberUpdatedState(onDelete)
     val latestEdit = rememberUpdatedState(onEdit)
     val latestSearch = rememberUpdatedState(onSearch)
     val latestExport = rememberUpdatedState(onExport)
     val latestStudio = rememberUpdatedState(onCardStudio)
     LaunchedEffect(model, navigator) {
-        model.effects.collect { effect ->
+        effects.collect { effect ->
             val toast: (String) -> Unit = { text -> latestOverlays.value.showToast(text) }
             when (effect) {
                 is ContactCardEffect.Dial -> {
@@ -376,17 +415,29 @@ fun ContactCardEffects(
                     }
                 }
 
-                is ContactCardEffect.PickNumber -> {
+                is ContactCardEffect.Call -> {
+                    placeCall(effect.number)
+                }
+
+                is ContactCardEffect.WaCall -> {
+                    if (!handoff(Handoff.ACTION_WA_CALL, effect.jid, effect.name, effect.video)) {
+                        toast(context.getString(R.string.contacts_install_phone))
+                    }
+                }
+
+                is ContactCardEffect.CallSource -> {
                     latestOverlays.value.present(
-                        ActionSheetEntry(
-                            title = context.getString(R.string.emergency_call),
-                            actions =
-                                effect.choices
-                                    .map { choice ->
-                                        ActionSheetAction("${choice.label} · ${choice.display}") {
-                                            model.onAction(ContactCardAction.Field(FieldOp.Dial(choice.raw)))
-                                        }
-                                    }.toImmutableList(),
+                        callSourceSheet(
+                            CallSourceTexts(
+                                title = context.getString(R.string.emergency_call),
+                                whatsAppVoice = context.getString(R.string.contacts_call_wa_voice),
+                                whatsAppVideo = context.getString(R.string.contacts_call_wa_video),
+                                cancel = context.getString(R.string.contacts_cancel),
+                            ),
+                            effect.choices,
+                            effect.waJid,
+                            onNumber = { model.onAction(ContactCardAction.CallNumber(it.raw)) },
+                            onWhatsApp = { model.onAction(ContactCardAction.CallWhatsApp(it)) },
                         ),
                     )
                 }

@@ -242,6 +242,8 @@ answers `{groups: [{jid, subject, size?, announcement, general}]}`. `wa.group` g
 members: [{jid, alt?, role, name?}], total, admins, view: {my_role?, abilities: {send, edit_info, add, manage, settings, invite_link,
 requests, leave}, last_admin, announce_only}}` (me first, admins, then by name; at most 500 a page). A group notice line newer than the
 fetch moves the stored members and settings; `chat_meta {left}` marks the group left.
+Number kind (X.4): `caller_id.kind {number, list?: {numbers}}` answers `{kind: "normal"|"short_code"|"emergency"}`; `recents.build` rows may carry `kind` (default `normal`) and an unnamed emergency row answers `emergency: true` (Kotlin words "Emergency"); a 3-5 digit code never names a contact.
+
 Account and history (E6-WA R7, `rosty_core::wa_account`). Gateway: `wa.status_post {handle, kind, text?, background_argb?, font?,
 media_b64?, mime?, seconds?, thumbnail_b64?, audience {mode: contacts | except | only, jids}}` answers `{id, timestamp_ms, recipients}`
 (`invalid` for an empty text, a missing file, `only` with no one, nobody left to receive it); `wa.status_viewers {handle, id}` answers
@@ -1249,6 +1251,8 @@ Phone backup: `phone.backup_export` / `phone.backup_import` (pure; Kotlin reads 
 | `rosty_core::dial::paste_plan` | phone | input | op | dial.paste_plan |
 | `rosty_core::dial::redial_target` | phone | input | op | dial.redial_target |
 | `rosty_core::dial::is_emergency` | phone | input | op | dial.is_emergency |
+| `rosty_core::caller_id::NumberKind` | phone | phone | op | caller_id.kind |
+| `rosty_core::caller_id::number_kind` | phone | phone | op | caller_id.kind |
 | `rosty_core::blocklist::parse_many` | phone | phone | op | blocklist.parse_many |
 | `rosty_core::blocklist::parse_file` | phone | phone | op | blocklist.parse_file |
 | `rosty_core::blocklist::numbers_line` | phone | phone | op | blocklist.lines |

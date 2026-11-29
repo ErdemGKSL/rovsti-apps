@@ -82,6 +82,8 @@ import dev.rosty.core.model.phone.NotesForCallsAnswer
 import dev.rosty.core.model.phone.NotesForCallsRequest
 import dev.rosty.core.model.phone.NotesLoadAnswer
 import dev.rosty.core.model.phone.NotesSaveRequest
+import dev.rosty.core.model.phone.NumberKindAnswer
+import dev.rosty.core.model.phone.NumberKindRequest
 import dev.rosty.core.model.phone.NumbersAnswer
 import dev.rosty.core.model.phone.OnHoldAnswer
 import dev.rosty.core.model.phone.OnHoldRequest
@@ -203,6 +205,10 @@ object PhoneContracts : ContractModels {
             op<DialTextRequest, DialTextAnswer>("dial.tone_preview")
             op<PasteTonesRequest, PasteTonesAnswer>("dial.paste_tones_label", ok = listOf("none"))
             op<IsEmergencyRequest, IsEmergencyAnswer>("dial.is_emergency", ok = listOf("local", "ordinary"))
+            op<NumberKindRequest, NumberKindAnswer>(
+                "caller_id.kind",
+                ok = listOf("local_emergency", "short_code", "mobile"),
+            )
             op<SimBuildRequest, SimBuildAnswer>("sim.build", ok = listOf("clash", "single"))
             op<SimDotRequest, SimDotAnswer>("sim.dot", ok = listOf("readable"))
             op<JsonNull, SetupStepsAnswer>("setup.steps")

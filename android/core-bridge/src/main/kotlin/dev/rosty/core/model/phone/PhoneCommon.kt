@@ -136,8 +136,23 @@ data class RecentsRow(
     val callable: Boolean,
     @SerialName("account_key") val accountKey: String?,
     val whatsapp: Boolean,
+    /** Set by the app (it owns the emergency list); `recents.group` answers `normal`. */
+    @EncodeDefault val kind: NumberKind = NumberKind.Normal,
     val refs: List<EntryRef>,
 )
+
+/** What a dial string is (`caller_id.kind`): a short code never names a contact. */
+@Serializable
+enum class NumberKind {
+    @SerialName("normal")
+    Normal,
+
+    @SerialName("short_code")
+    ShortCode,
+
+    @SerialName("emergency")
+    Emergency,
+}
 
 /** A WhatsApp call kept by the app, shown beside the call log. */
 @Serializable
@@ -215,6 +230,8 @@ data class RowView(
     val named: Boolean,
     @SerialName("account_key") val accountKey: String?,
     val whatsapp: Boolean,
+    /** An unnamed emergency number; the UI words "Emergency" (Rust words are English-only). */
+    @EncodeDefault val emergency: Boolean = false,
 )
 
 /** One call in a person's history. */

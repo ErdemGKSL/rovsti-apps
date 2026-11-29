@@ -633,7 +633,8 @@ mod tests {
     #[test]
     fn match_number_short_codes_are_exact() {
         let idx = ContactIndex::new(vec![contact(1, "Emergency", &["112"])]);
-        assert!(idx.match_number("112").is_some());
+        // A 3-5 digit code names nobody (`caller_id::NumberBook::lookup`).
+        assert!(idx.match_number("112").is_none());
         assert!(idx.match_number("0112").is_none());
     }
 

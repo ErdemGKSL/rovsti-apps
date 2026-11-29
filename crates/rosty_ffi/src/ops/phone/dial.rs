@@ -7,6 +7,7 @@ use super::entries;
 use crate::envelope::FfiError;
 use crate::op;
 use crate::ops::registry::{Case, OpSpec};
+use rosty_core::caller_id::{self, NumberKind};
 use rosty_core::dial::{self, FieldAction, PastePlan, TonePlan};
 use rosty_core::wire::{CallLogEntry, EmergencyList};
 use serde::{Deserialize, Serialize};
@@ -66,6 +67,7 @@ pub(super) const OPS: &[OpSpec] = &[
         paste_tones_label,
         label_cases
     ),
+    op!("caller_id.kind", KindReq, KindAns, number_kind, kind_cases),
     op!(
         "dial.is_emergency",
         EmergencyReq,
@@ -319,5 +321,35 @@ fn emergency_cases() -> Vec<Case> {
             json!({"typed": "155", "emergency": {"numbers": ["155"]}}),
         ),
         Case::named("ordinary", json!({"typed": "0532"})),
+    ]
+}
+
+#[derive(Deserialize)]
+struct KindReq {
+    number: String,
+    #[serde(default)]
+    list: EmergencyList,
+}
+
+#[derive(Serialize, Deserialize)]
+struct KindAns {
+    kind: NumberKind,
+}
+
+fn number_kind(req: KindReq) -> Result<KindAns, FfiError> {
+    Ok(KindAns {
+        kind: caller_id::number_kind(&req.number, &req.list),
+    })
+}
+
+fn kind_cases() -> Vec<Case> {
+    vec![
+        Case::new(json!({"number": "112"})),
+        Case::named(
+            "local_emergency",
+            json!({"number": "155", "list": {"numbers": ["155"]}}),
+        ),
+        Case::named("short_code", json!({"number": "4440"})),
+        Case::named("mobile", json!({"number": "0532 123 45 67"})),
     ]
 }

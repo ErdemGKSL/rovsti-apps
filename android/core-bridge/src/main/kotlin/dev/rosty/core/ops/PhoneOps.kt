@@ -84,6 +84,8 @@ import dev.rosty.core.model.phone.NotesForCallsAnswer
 import dev.rosty.core.model.phone.NotesForCallsRequest
 import dev.rosty.core.model.phone.NotesLoadAnswer
 import dev.rosty.core.model.phone.NotesSaveRequest
+import dev.rosty.core.model.phone.NumberKindAnswer
+import dev.rosty.core.model.phone.NumberKindRequest
 import dev.rosty.core.model.phone.NumbersAnswer
 import dev.rosty.core.model.phone.OnHoldAnswer
 import dev.rosty.core.model.phone.OnHoldRequest
@@ -297,6 +299,9 @@ interface PhoneOps {
     /** Whether typed digits are an emergency number here. */
     suspend fun isEmergency(req: IsEmergencyRequest): Outcome<IsEmergencyAnswer>
 
+    /** Normal, short code (3-5 digits, never named) or emergency number. */
+    suspend fun numberKind(req: NumberKindRequest): Outcome<NumberKindAnswer>
+
     /** SIM chips and picker data from the phone accounts. */
     suspend fun simBuild(req: SimBuildRequest): Outcome<SimBuildAnswer>
 
@@ -443,6 +448,7 @@ interface PhoneOps {
                 "dial.tone_preview",
                 "dial.paste_tones_label",
                 "dial.is_emergency",
+                "caller_id.kind",
                 "sim.build",
                 "sim.dot",
                 "setup.steps",
@@ -628,6 +634,9 @@ class NativePhoneOps(
 
     override suspend fun isEmergency(req: IsEmergencyRequest) =
         core.call("dial.is_emergency", req, IsEmergencyRequest.serializer(), IsEmergencyAnswer.serializer())
+
+    override suspend fun numberKind(req: NumberKindRequest) =
+        core.call("caller_id.kind", req, NumberKindRequest.serializer(), NumberKindAnswer.serializer())
 
     override suspend fun simBuild(req: SimBuildRequest) =
         core.call("sim.build", req, SimBuildRequest.serializer(), SimBuildAnswer.serializer())

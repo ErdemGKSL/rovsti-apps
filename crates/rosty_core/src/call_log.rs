@@ -77,6 +77,10 @@ pub struct RecentsRow {
     /// A call made over WhatsApp (merged in from the app's own history, never
     /// from the provider); such a row only groups with other WhatsApp rows.
     pub whatsapp: bool,
+    /// Set by the caller (it owns the country's emergency list); `group`
+    /// leaves it `Normal`, and old stored rows load as `Normal`.
+    #[serde(default)]
+    pub kind: crate::caller_id::NumberKind,
     /// Every stored call collapsed into this row, in input order.
     pub refs: Vec<EntryRef>,
 }
@@ -163,6 +167,7 @@ pub fn group(entries: &[CallLogEntry]) -> Vec<RecentsRow> {
             callable: !matches!(key, Key::Private),
             account_key: entry.account_key.clone(),
             whatsapp: false,
+            kind: crate::caller_id::NumberKind::Normal,
             refs: vec![EntryRef::Log(entry.id)],
         });
         last_key = Some(key);

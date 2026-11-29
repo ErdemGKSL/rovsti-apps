@@ -48,6 +48,10 @@ call_stats.bucket
 call_stats.overview
 call_stats.overview.week
 call_stats.person
+caller_id.kind
+caller_id.kind.local_emergency
+caller_id.kind.mobile
+caller_id.kind.short_code
 calling_code.country_of
 calling_code.country_of.national
 calling_code.line

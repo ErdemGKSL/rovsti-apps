@@ -629,6 +629,7 @@ mod tests {
             callable: true,
             account_key: None,
             whatsapp: wa,
+            kind: Default::default(),
             refs: vec![],
         }
     }

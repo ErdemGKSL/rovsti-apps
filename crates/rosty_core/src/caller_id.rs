@@ -17,14 +17,60 @@
 
 use std::collections::HashMap;
 
+use crate::dial;
 use crate::phone_number::{MIN_E164_NSN, PhoneNumber, is_withheld, strip_extension};
-use crate::wire::WireContact;
+use crate::wire::{EmergencyList, WireContact};
 
 /// The most trailing digits the fallback compares.
 pub const TAIL: usize = 10;
 
 /// The fewest trailing digits the fallback accepts as the same line.
 const MIN_TAIL: usize = 9;
+
+/// The fewest digits of a short code (`155`).
+const SHORT_MIN: usize = 3;
+/// The most digits of a short code (`10 123`).
+const SHORT_MAX: usize = 5;
+
+/// What kind of number a dial string is, for the places that must not treat
+/// every number as a person: no contact name for a short code, a caption for
+/// an emergency number.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum NumberKind {
+    /// An ordinary number, a 7-digit service number included.
+    #[default]
+    Normal,
+    /// A 3 to 5 digit code (`155`, `4440`): never named after a contact.
+    ShortCode,
+    /// An emergency number by [`dial::is_emergency`] (`112`, `911`, the
+    /// country's own).
+    Emergency,
+}
+
+/// Classifies `raw`. Emergency numbers win; then a bare 3 to 5 digit string
+/// (separators ignored, no `+`, `*`, `#`) is a short code; the rest is normal.
+pub fn number_kind(raw: &str, list: &EmergencyList) -> NumberKind {
+    if dial::is_emergency(raw, list) {
+        NumberKind::Emergency
+    } else if is_short_digits(raw) {
+        NumberKind::ShortCode
+    } else {
+        NumberKind::Normal
+    }
+}
+
+fn is_short_digits(raw: &str) -> bool {
+    let mut digits = 0;
+    for c in raw.trim().chars() {
+        if c.is_ascii_digit() {
+            digits += 1;
+        } else if !(c.is_whitespace() || matches!(c, '-' | '.' | '(' | ')' | '/' | '\u{a0}')) {
+            return false;
+        }
+    }
+    (SHORT_MIN..=SHORT_MAX).contains(&digits)
+}
 
 /// How a number is looked up.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -189,6 +235,8 @@ impl NumberBook {
                     .filter(|(d, _)| tails_match(d, &digits))
                     .map(|(_, at)| *at),
             ),
+            // A 3-5 digit code names nobody; a longer service number matches exactly.
+            Key::Short(digits) if (SHORT_MIN..=SHORT_MAX).contains(&digits.len()) => None,
             Key::Short(digits) => self.short.get(&digits).copied(),
         }
     }
@@ -411,7 +459,7 @@ mod tests {
             contact(4, &["*123#"]),
         ];
         let book = NumberBook::new(&contacts, Some("90"));
-        assert_eq!(id_of(&book, &contacts, "112"), Some(1));
+        assert_eq!(id_of(&book, &contacts, "112"), None);
         assert_eq!(id_of(&book, &contacts, "0112"), None);
         assert_eq!(id_of(&book, &contacts, "4440123"), Some(2));
         // A short code is never a tail of a full number, nor the other way round.
@@ -486,5 +534,61 @@ mod tests {
         assert_eq!(e164_of("0532 123 45 67", None, None), None);
         assert_eq!(e164_of("112", None, Some("90")), None);
         assert_eq!(e164_of("Private", None, Some("90")), None);
+    }
+
+    #[test]
+    fn short_codes_never_name_a_contact() {
+        let contacts = vec![
+            contact(1, &["112"]),
+            contact(2, &["155"]),
+            contact(3, &["4440"]),
+        ];
+        let book = NumberBook::new(&contacts, Some("90"));
+        for raw in ["112", "155", "4440", "1 5 5", "+90 112", "44401"] {
+            assert_eq!(id_of(&book, &contacts, raw), None, "{raw:?}");
+        }
+        // The grouping rules still keep short codes apart from full numbers.
+        assert!(same_line("155", "1 55", Some("90")));
+        assert_eq!(line_key("155", None, Some("90")).as_deref(), Some("#155"));
+    }
+
+    #[test]
+    fn number_kind_table() {
+        let list = EmergencyList {
+            numbers: vec![
+                "155".to_owned(),
+                "156".to_owned(),
+                "110".to_owned(),
+                "177".to_owned(),
+            ],
+        };
+        let none = EmergencyList::default();
+        use NumberKind::{Emergency, Normal, ShortCode};
+        let table = [
+            ("112", Emergency),
+            ("155", Emergency),
+            ("156", Emergency),
+            ("110", Emergency),
+            ("177", Emergency),
+            ("911", Emergency),
+            ("1 1 2", Emergency),
+            ("1234", ShortCode),
+            ("44401", ShortCode),
+            ("10-123", ShortCode),
+            ("123456", Normal),
+            ("*123#", Normal),
+            ("#112", Normal),
+            ("+90 112", Normal),
+            ("444 0 123", Normal),
+            ("0532 123 45 67", Normal),
+            ("+905321234567", Normal),
+            ("", Normal),
+        ];
+        for (raw, kind) in table {
+            assert_eq!(number_kind(raw, &list), kind, "{raw:?}");
+        }
+        // Without the country's list those are plain 3-digit codes.
+        assert_eq!(number_kind("155", &none), ShortCode);
+        assert_eq!(number_kind("112", &none), Emergency);
     }
 }

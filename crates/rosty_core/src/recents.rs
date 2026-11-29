@@ -10,6 +10,7 @@ use crate::{
         CallType, DateOrder, EntryRef, MAX_ENTRIES, RecentsRow, TimeFormat, clock_text, day_key,
         day_section, format_duration, relative_time,
     },
+    caller_id::NumberKind,
     phone_number::PhoneNumber,
     wire::{CallLogEntry, CallLogKind},
 };
@@ -78,6 +79,10 @@ pub struct RowView {
     pub account_key: Option<String>,
     /// A WhatsApp call: the row draws a WhatsApp badge.
     pub whatsapp: bool,
+    /// An unnamed emergency number: the view words "Emergency" itself (the
+    /// Rust words here are English-only; Kotlin localises this one).
+    #[serde(default)]
+    pub emergency: bool,
 }
 
 /// Time-zone offset and clock style of the phone, injected so tests and the
@@ -197,9 +202,13 @@ fn view(row: &RecentsRow, now_ms: i64, locale: LocaleTime) -> RowView {
         .collect::<Vec<_>>()
         .join(" \u{b7} ");
 
+    let emergency = !named && row.kind == NumberKind::Emergency;
     let mut aria = String::from(title);
     aria.push_str(", ");
     aria.push_str(direction.phrase());
+    if emergency {
+        aria.push_str(", emergency number");
+    }
     if row.count > 1 {
         aria.push_str(&format!(", {} calls", row.count));
     }
@@ -233,6 +242,7 @@ fn view(row: &RecentsRow, now_ms: i64, locale: LocaleTime) -> RowView {
         named,
         account_key: row.account_key.clone(),
         whatsapp: row.whatsapp,
+        emergency,
     }
 }
 
@@ -279,6 +289,7 @@ impl ExtraCall {
             contact_id: None,
             account_key: None,
             whatsapp: true,
+            kind: NumberKind::Normal,
             refs: vec![EntryRef::WhatsApp(call_id)],
         }
     }
@@ -783,6 +794,36 @@ mod tests {
 
     fn views(entries: &[CallLogEntry]) -> Vec<RowView> {
         build(&group(entries), NOW, LocaleTime::default())
+    }
+
+    #[test]
+    fn an_unnamed_emergency_row_says_so() {
+        let mut rows = group(&[
+            entry(1, "112", CallLogKind::Outgoing, MIN, None),
+            entry(2, "112", CallLogKind::Outgoing, 2 * MIN, Some("Mum")),
+        ]);
+        assert_eq!(rows.len(), 1);
+        rows[0].kind = NumberKind::Emergency;
+        let v = build(&rows, NOW, LocaleTime::default());
+        assert!(v[0].emergency || v[0].named);
+        let mut unnamed = group(&[entry(3, "112", CallLogKind::Outgoing, MIN, None)]);
+        // Old stored rows have no kind and load as Normal.
+        let json = serde_json::to_string(&unnamed[0])
+            .expect("row json")
+            .replace(",\"kind\":\"normal\"", "");
+        assert!(!json.contains("kind"));
+        assert_eq!(
+            serde_json::from_str::<RecentsRow>(&json)
+                .expect("old row")
+                .kind,
+            NumberKind::Normal
+        );
+        unnamed[0].kind = NumberKind::Emergency;
+        let v = build(&unnamed, NOW, LocaleTime::default());
+        assert!(v[0].emergency);
+        assert!(v[0].aria.contains("emergency number"));
+        unnamed[0].kind = NumberKind::ShortCode;
+        assert!(!build(&unnamed, NOW, LocaleTime::default())[0].emergency);
     }
 
     #[test]

@@ -479,3 +479,15 @@ data class IsEmergencyRequest(
 data class IsEmergencyAnswer(
     val emergency: Boolean,
 )
+
+/** `caller_id.kind`: classify one number against the country's emergency list. */
+@Serializable
+data class NumberKindRequest(
+    val number: String,
+    @EncodeDefault(NEVER) val list: EmergencyList? = null,
+)
+
+@Serializable
+data class NumberKindAnswer(
+    val kind: NumberKind,
+)

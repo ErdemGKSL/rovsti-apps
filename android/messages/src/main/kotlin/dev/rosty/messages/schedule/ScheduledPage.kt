@@ -1,5 +1,8 @@
 package dev.rosty.messages.schedule
 
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -15,6 +18,8 @@ import dev.rosty.core.model.wa.RichChat
 import dev.rosty.core.model.wa.ScheduledState
 import dev.rosty.core.model.wa.ScheduledText
 import dev.rosty.core.model.wa.WaIds
+import dev.rosty.design.chrome.ScaffoldSpec
+import dev.rosty.design.chrome.ScreenLargeTitle
 import dev.rosty.design.chrome.ScreenLazyPage
 import dev.rosty.design.controls.EmptyState
 import dev.rosty.design.icons.RostyIcons
@@ -86,13 +91,23 @@ fun ScheduledPage(
         val known = chats ?: return@produceState
         value = groups.associate { it.dest to scheduledName(container.names, it.dest, known) }
     }
+    val title = res.getString(R.string.scheduled_title)
     ScreenLazyPage(
-        title = res.getString(R.string.scheduled_title),
+        title = title,
         modifier = Modifier.testTag(ScheduledPageTags.Page),
         onBack = onBack,
+        // Full width even when only the empty state shows, so the title keeps to the leading edge.
+        listModifier = Modifier.fillMaxSize(),
+        largeTitle = {
+            // ScreenLazyPage leaves the status bar to the title block; the bar row belongs to the back button.
+            Spacer(Modifier.statusBarsPadding())
+            ScreenLargeTitle(title, top = ScaffoldSpec.BarHeight)
+        },
     ) {
         if (groups.isEmpty()) {
-            item(key = "empty") { EmptyState(RostyIcons.Clock, res.getString(R.string.scheduled_none), "") }
+            item(key = "empty") {
+                EmptyState(RostyIcons.Clock, res.getString(R.string.scheduled_none), "", Modifier.fillParentMaxWidth())
+            }
         }
         groups.forEach { group ->
             // The destination itself for the one frame before the names are looked up.

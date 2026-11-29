@@ -81,6 +81,7 @@ import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
+import dev.rosty.messages.conversation.DeeperFind
 import dev.rosty.messages.conversation.ComposerMode
 import dev.rosty.messages.wa.account.confirmBlock
 import dev.rosty.messages.wa.account.HistoryTopRow
@@ -455,7 +456,29 @@ fun WaThreadPage(
             title = { model.state.value.title },
         )
     // A search hit opened from the inbox: scroll to it and let it glow once it is loaded.
-    LaunchedEffect(model, host) { model.reveals.collect { host.tools.reveal(it) } }
+    LaunchedEffect(model, host) {
+        model.reveals.collect {
+            host.tools.reveal(it)
+            host.tools.foundDeeper(it)
+        }
+    }
+    // E6-WA R7: find reaches the whole stored chat through the store's search index.
+    DisposableEffect(model, host) {
+        host.tools.deeper =
+            DeeperFind(
+                search = { query, beforeMs, beforeId ->
+                    container.waOffline.session.value
+                        ?.store
+                        ?.search(query, model.chatJid.value, dev.rosty.core.model.wa.SearchBefore(beforeMs, beforeId), limit = 1)
+                        ?.getOrNull()
+                        ?.hits
+                        ?.firstOrNull()
+                        ?.let { it.id to it.ts }
+                },
+                open = { id, at -> model.reveal(id, at) },
+            )
+        onDispose { host.tools.deeper = null }
+    }
     // Once per page: coming back from a page pushed on top must not undo the place the reader kept.
     val revealed = rememberSaveable(route.reveal) { mutableStateOf(false) }
     LaunchedEffect(model, route.reveal) {

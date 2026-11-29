@@ -38,6 +38,15 @@ interface WaChats {
      * chat key `wa:<jid>` and message id the WhatsApp id; null while WhatsApp is not linked.
      */
     suspend fun searchCandidates(jids: List<String>): List<SearchCandidate>? = null
+
+    /**
+     * E6-WA R7: the stored messages of every chat that match [query], from the store's search index; null while
+     * WhatsApp is not linked or older rows are still being indexed (the recent-chat scan stands in).
+     */
+    suspend fun searchIndexed(query: String): List<SearchCandidate>? = null
+
+    /** E6-WA R7: the messages the gateway keeps that match [query] (older than what this phone stores). */
+    suspend fun searchGateway(query: String): List<SearchCandidate>? = null
 }
 
 /** [WaChats] straight over the gateway (`:wa`): the live list and `chat_action`. */

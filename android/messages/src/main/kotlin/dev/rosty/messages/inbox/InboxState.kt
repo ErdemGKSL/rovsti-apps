@@ -99,6 +99,9 @@ sealed interface InboxAction {
     ) : InboxAction
 
     /** A search hit: its conversation, told to reveal the message. */
+    /** E6-WA R7: "Search on the gateway" under the Messages section. */
+    data object SearchGateway : InboxAction
+
     data class OpenRoute(
         val route: MessagesRoute,
     ) : InboxAction

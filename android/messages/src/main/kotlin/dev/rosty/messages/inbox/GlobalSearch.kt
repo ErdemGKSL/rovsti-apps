@@ -38,6 +38,10 @@ data class MessagesSectionUi(
     val partial: Boolean,
     /** SMS could not be read (no permission): the section says so. */
     val smsMissing: Boolean,
+    /** E6-WA R7: "Search on the gateway" is offered (WhatsApp is linked and it was not asked yet). */
+    val gatewayOffered: Boolean = false,
+    /** E6-WA R7: the gateway is being searched. */
+    val gatewayLoading: Boolean = false,
 )
 
 /**
@@ -71,17 +75,60 @@ class GlobalSearch(
         val candidates = ArrayList<SearchCandidate>()
         if (smsReadable) candidates += smsCandidates(sms.search(prepared.like), bySms)
         val waRecent = prepared.recent.filter { it.startsWith("wa:") }.map { it.removePrefix("wa:") }
-        val waFound = wa.searchCandidates(waRecent)
+        // E6-WA R7: the search index covers every chat; while older rows are indexed, the recent chats are scanned.
+        val indexed = wa.searchIndexed(q)
+        val waFound = indexed ?: wa.searchCandidates(waRecent)
         // A chat is called what its inbox row is called (the name-order rule, applied once).
         if (waFound != null) {
             candidates +=
                 waFound.map { c -> byWa[c.chatKey.removePrefix("wa:")]?.let { c.copy(chatTitle = it.title) } ?: c }
         }
-        val partial = waFound != null && chats.size > waRecent.size
+        val partial = indexed == null && waFound != null && chats.size > waRecent.size
+        val hits = rank(q, partial, candidates, bySms, byWa) ?: return null
+        return MessagesSectionUi(
+            hits.toImmutableList(),
+            hits.size,
+            partial,
+            smsMissing = !smsReadable,
+            gatewayOffered = waFound != null,
+        )
+    }
+
+    /**
+     * E6-WA R7: [section] with the gateway's hits for [query] added (the ones this phone does not show already);
+     * the section as it was, without the offer, when the gateway could not be searched.
+     */
+    suspend fun gateway(
+        query: String,
+        rows: List<InboxRowUi>,
+        section: MessagesSectionUi,
+    ): MessagesSectionUi {
+        val q = query.trim()
+        val byWa = HashMap<String, InboxRowUi>()
+        for (r in rows) r.waChat?.let { byWa[it] = r }
+        val found =
+            wa.searchGateway(q)?.map { c -> byWa[c.chatKey.removePrefix("wa:")]?.let { c.copy(chatTitle = it.title) } ?: c }
+        val extra = found?.let { rank(q, false, it, emptyMap(), byWa) }.orEmpty()
+        val known = section.hits.mapTo(HashSet()) { it.key }
+        val hits = section.hits + extra.filter { it.key !in known }
+        return section.copy(
+            hits = hits.toImmutableList(),
+            count = hits.size,
+            gatewayOffered = false,
+            gatewayLoading = false,
+        )
+    }
+
+    private suspend fun rank(
+        q: String,
+        partial: Boolean,
+        candidates: List<SearchCandidate>,
+        bySms: Map<Long, InboxRowUi>,
+        byWa: Map<String, InboxRowUi>,
+    ): List<SearchHitUi>? {
         val answer = chat.globalSearch(GlobalSearchRequest(q, partial, candidates)).getOrNull() ?: return null
         val at = now()
-        val hits =
-            answer.hits.map { hit ->
+        return answer.hits.map { hit ->
                 val row =
                     if (hit.chatKey.startsWith("wa:")) {
                         byWa[hit.chatKey.removePrefix("wa:")]
@@ -102,7 +149,6 @@ class GlobalSearch(
                     route = routeOf(hit.chatKey, hit.messageId, hit.atMs, row),
                 )
             }
-        return MessagesSectionUi(hits.toImmutableList(), hits.size, partial, smsMissing = !smsReadable)
     }
 
     private fun smsCandidates(

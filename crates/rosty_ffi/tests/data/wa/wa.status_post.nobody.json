@@ -1,0 +1,19 @@
+{
+ "expect": {
+  "method": "POST",
+  "path": "/v1/statuses",
+  "body": {
+   "kind": "text",
+   "text": "x",
+   "audience": {
+    "mode": "contacts",
+    "jids": []
+   }
+  }
+ },
+ "status": 400,
+ "body": {
+  "code": "bad_request",
+  "message": "nobody would receive the update"
+ }
+}

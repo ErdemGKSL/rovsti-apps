@@ -1,0 +1,15 @@
+{
+ "expect": {
+  "method": "POST",
+  "path": "/v1/blocklist",
+  "body": {
+   "jid": "100000000083@s.whatsapp.net",
+   "block": true
+  }
+ },
+ "status": 409,
+ "body": {
+  "code": "conflict",
+  "message": "no LID-number pair is known for this number"
+ }
+}

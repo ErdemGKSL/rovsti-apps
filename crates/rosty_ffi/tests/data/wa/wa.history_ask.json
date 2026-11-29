@@ -1,0 +1,13 @@
+{
+ "expect": {
+  "method": "POST",
+  "path": "/v1/chats/100000000081%40s.whatsapp.net/history",
+  "body": {
+   "count": 50
+  }
+ },
+ "status": 200,
+ "body": {
+  "state": "asked"
+ }
+}

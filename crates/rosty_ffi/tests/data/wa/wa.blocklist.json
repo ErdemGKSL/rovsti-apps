@@ -1,0 +1,14 @@
+{
+ "expect": {
+  "method": "GET",
+  "path": "/v1/blocklist"
+ },
+ "status": 200,
+ "body": [
+  {
+   "jid": "777000000000082@lid",
+   "jid_alt": "100000000082@s.whatsapp.net",
+   "blocked_ms": 1789000000000
+  }
+ ]
+}

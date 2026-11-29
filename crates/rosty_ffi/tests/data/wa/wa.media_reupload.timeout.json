@@ -1,0 +1,10 @@
+{
+ "expect": {
+  "method": "POST",
+  "path": "/v1/messages/P2/media/reupload?chat=100000000081%40s.whatsapp.net"
+ },
+ "status": 200,
+ "body": {
+  "state": "timeout"
+ }
+}

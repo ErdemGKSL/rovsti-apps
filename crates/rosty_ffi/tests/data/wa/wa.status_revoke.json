@@ -1,0 +1,7 @@
+{
+ "expect": {
+  "method": "POST",
+  "path": "/v1/statuses/ST1/revoke"
+ },
+ "status": 204
+}

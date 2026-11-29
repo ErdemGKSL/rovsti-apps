@@ -4,6 +4,24 @@ What this machine cannot prove: it has no phone and no GPU. Every entry below is
 release build installed, and its result is written under the entry (date, phone, numbers, pass or fail). One section per
 app; the list of what belongs here is E8.7 AC1 in `_bmad-output/kotlin-ui/epics.md`.
 
+## Every app
+
+### E8.2: first bridge call on a device
+
+Done once per app (Contacts, Phone, Messages, Stops) on the release APK, because R8 and the JNI lookup only behave like
+this on a device.
+
+| App | Cold start, no crash (no `UnsatisfiedLinkError`, no `NoSuchMethodError`) | Diagnostics shows the Rust version | Events arrive (a log line from Rust shows in Diagnostics) |
+|---|---|---|---|
+| Contacts | | | |
+| Phone | | | |
+| Messages | | | |
+| Stops | | | |
+
+Steps: install the release APK, force-stop, open it cold, open Settings, Diagnostics. Fail and look at `adb logcat` for
+`UnsatisfiedLinkError`/`ClassNotFoundException` when the Rust version line is missing; the usual cause is a class that is
+looked up by name and lost its keep rule (`docs/kotlin-ui/toolchain.md`, R8 keep proof).
+
 ## Contacts
 
 ### X.2: Card Studio on a number-named contact

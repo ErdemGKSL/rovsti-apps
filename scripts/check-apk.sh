@@ -5,7 +5,9 @@
 #   3. signer: prints SIGNED-RELEASE <sha256> or UNSIGNED-FOR-RELEASE (no signature or the debug cert);
 #      --require-release makes the latter an error;
 #   4. only lib/arm64-v8a/ native libraries;
-#   5. librosty_ffi.so exports the eight RustNative JNI symbols.
+#   5. librosty_ffi.so exports the eight RustNative JNI symbols;
+#   6. dexdump: the dex holds Ldev/rosty/core/RustNative; (with its eight external funs by name), RustEvents (with
+#      onEvent) and every manifest component class by its real name (R8 did not rename or strip them; E8.2).
 # Usage: scripts/check-apk.sh [--require-release] [apk ...]   (default: the five release outputs)
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -70,5 +72,36 @@ for APK in "${APKS[@]}"; do
   mkdir -p "$dir"
   unzip -q -o "$APK" "lib/arm64-v8a/librosty_ffi.so" -d "$dir"
   bash scripts/check-ffi-exports.sh "$dir/lib/arm64-v8a/librosty_ffi.so"
+
+  # dexdump: what the JVM and the system look up by name must be in the dex under that name.
+  unzip -q -o "$APK" 'classes*.dex' -d "$dir"
+  dex_all="$(for d in "$dir"/classes*.dex; do "$BT/dexdump" -f "$d"; done)"
+  descriptors="$(grep "Class descriptor" <<<"$dex_all" | sed -E "s/.*'(.*)'.*/\1/")"
+  need=("Ldev/rosty/core/RustNative;" "Ldev/rosty/core/RustEvents;")
+  # Manifest components (application, activity, service, receiver, provider) from the binary manifest.
+  while IFS= read -r cls; do
+    [[ -n "$cls" ]] && need+=("L${cls//./\/};")
+  done < <("$BT/aapt2" dump xmltree --file AndroidManifest.xml "$APK" | awk '
+    /^ *E: / { tag = $2 }
+    # An activity-alias name is only a manifest label; the class that must survive is its targetActivity.
+    tag == "activity-alias" && /android:targetActivity\(0x01010202\)=/ {
+      match($0, /="[^"]*"/); print substr($0, RSTART + 2, RLENGTH - 3)
+    }
+    /android:name\(0x01010003\)=/ && (tag == "application" || tag == "activity" || tag == "service" || tag == "receiver" || tag == "provider") {
+      match($0, /="[^"]*"/); print substr($0, RSTART + 2, RLENGTH - 3)
+    }')
+  missing=0
+  for d in "${need[@]}"; do
+    grep -qxF "$d" <<<"$descriptors" || { echo "$name: dex lacks class $d (renamed or stripped by R8?)" >&2; missing=1; }
+  done
+  # RustNative's external funs and RustEvents.onEvent by name (a JNI lookup by name and signature).
+  native_block="$(awk '/Class descriptor.*Ldev\/rosty\/core\/RustNative;/{f=1;next} /Class descriptor/{f=0} f' <<<"$dex_all")"
+  for fn in init call headless tile audioPush audioPull setEventSink release; do
+    grep -q "name          : '$fn'" <<<"$native_block" || { echo "$name: RustNative.$fn missing from dex" >&2; missing=1; }
+  done
+  events_block="$(awk '/Class descriptor.*Ldev\/rosty\/core\/RustEvents;/{f=1;next} /Class descriptor/{f=0} f' <<<"$dex_all")"
+  grep -q "name          : 'onEvent'" <<<"$events_block" || { echo "$name: RustEvents.onEvent missing from dex" >&2; missing=1; }
+  [[ $missing -eq 0 ]] || exit 1
+  echo "$name: dex holds $(wc -l <<<"$descriptors") classes; ${#need[@]} required descriptors present (RustNative, RustEvents, manifest components)"
   echo "$name: $id versionCode $code, $signer, arm64-v8a only, librosty_ffi.so exports ok"
 done

@@ -63,11 +63,11 @@ if [[ -z "${SKIP_GRADLE:-}" ]]; then
     phone_shot="${shot/Release/PlainRelease}"
     # :phone has no plain testReleaseUnitTest (flavors): :phone:testPlainReleaseUnitTest is named explicitly.
     # :messages has the same flavors: its tests, lint and shots are named the same way.
-    step "gradle spotlessCheck lintRelease testReleaseUnitTest :phone:testPlainReleaseUnitTest :phone:testFirebaseReleaseUnitTest :messages:testPlainReleaseUnitTest :messages:testFirebaseReleaseUnitTest :messages:lintPlainRelease :core-bridge:testRustBridge assembleRelease $shot :phone:$phone_shot :messages:$phone_shot" \
-      gradle -Prosty.devSign=true spotlessCheck lintRelease testReleaseUnitTest :phone:testPlainReleaseUnitTest :phone:testFirebaseReleaseUnitTest \
+    step "gradle :build-logic:convention:test spotlessCheck lintRelease testReleaseUnitTest :phone:testPlainReleaseUnitTest :phone:testFirebaseReleaseUnitTest :messages:testPlainReleaseUnitTest :messages:testFirebaseReleaseUnitTest :messages:lintPlainRelease :core-bridge:testRustBridge assembleRelease (runs check*R8Keeps) $shot :phone:$phone_shot :messages:$phone_shot" \
+      gradle -Prosty.devSign=true :build-logic:convention:test spotlessCheck lintRelease testReleaseUnitTest :phone:testPlainReleaseUnitTest :phone:testFirebaseReleaseUnitTest \
       :messages:testPlainReleaseUnitTest :messages:testFirebaseReleaseUnitTest :messages:lintPlainRelease \
       :core-bridge:testRustBridge assembleRelease "$shot" ":phone:$phone_shot" ":messages:$phone_shot"
-    step "check-apk.sh on the five release APKs (id, versionCode, signer, arm64-v8a only, JNI exports)" bash scripts/check-apk.sh
+    step "check-apk.sh on the five release APKs (id, versionCode, signer, arm64-v8a only, JNI exports, dexdump descriptors)" bash scripts/check-apk.sh
   else
     step "gradle spotlessCheck (no Android modules yet)" gradle spotlessCheck
   fi

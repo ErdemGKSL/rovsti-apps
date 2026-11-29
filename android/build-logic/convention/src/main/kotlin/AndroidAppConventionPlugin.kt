@@ -1,4 +1,6 @@
+import com.android.build.api.artifact.SingleArtifact
 import com.android.build.api.dsl.ApplicationExtension
+import com.android.build.api.variant.ApplicationAndroidComponentsExtension
 import org.gradle.api.Plugin
 import org.gradle.api.Project
 import org.gradle.kotlin.dsl.configure
@@ -15,6 +17,7 @@ class AndroidAppConventionPlugin : Plugin<Project> {
     override fun apply(target: Project) {
         with(target) {
             pluginManager.apply("com.android.application")
+            registerR8KeepChecks()
             extensions.configure<ApplicationExtension> {
                 configureCommon()
                 // Unit tests exist only for testBuildType (debug by default); the checks run release only.
@@ -59,6 +62,33 @@ class AndroidAppConventionPlugin : Plugin<Project> {
                             }
                     }
                 }
+            }
+        }
+    }
+
+    /**
+     * E8.2: `check<Variant>R8Keeps` for every release variant, run by `assemble<Variant>` after R8, so a build whose
+     * JNI classes, manifest components or workers were renamed or stripped never produces an APK.
+     */
+    private fun Project.registerR8KeepChecks() {
+        extensions.configure<ApplicationAndroidComponentsExtension> {
+            onVariants(selector().withBuildType("release")) { variant ->
+                // No R8 run (the catalog demo app is not minified) means no mapping to prove anything on.
+                if (!variant.isMinifyEnabled) return@onVariants
+                val cap = variant.name.replaceFirstChar { it.uppercase() }
+                val check =
+                    tasks.register("check${cap}R8Keeps", CheckR8KeepsTask::class.java) {
+                        group = "verification"
+                        description = "Fails when R8 renamed or stripped a class reached by name (${variant.name})."
+                        mapping.set(variant.artifacts.get(SingleArtifact.OBFUSCATION_MAPPING_FILE))
+                        manifest.set(variant.artifacts.get(SingleArtifact.MERGED_MANIFEST))
+                        rules.from(layout.projectDirectory.file("proguard-rules.pro"))
+                        required.set(listOf("dev.rosty.core.RustNative", "dev.rosty.core.RustEvents"))
+                        requiredMethods.set(listOf("dev.rosty.core.RustEvents#onEvent"))
+                        modelPackage.set("dev.rosty.core.model")
+                        report.set(layout.buildDirectory.file("outputs/r8-keeps/${variant.name}.txt"))
+                    }
+                tasks.matching { it.name == "assemble$cap" }.configureEach { dependsOn(check) }
             }
         }
     }

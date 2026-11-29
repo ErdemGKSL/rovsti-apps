@@ -79,6 +79,28 @@ Order (fail fast, prints `FAILED: <step>` and the command): `cargo fmt --all --c
 then `scripts/check-apk.sh` on the five release APKs (see below) and the orphan-golden check
 (only `spotlessCheck` while no Android module exists). GPUI crates are excluded.
 
+### R8 keep proof (E8.2)
+
+R8 renames what nothing references, and Rust (JNI), the system (manifest) and WorkManager (stored class names) reference
+classes only by name. Two checks prove the names survive:
+
+- `check<Variant>R8Keeps` (`build-logic/.../CheckR8KeepsTask.kt`, cacheable, registered for every minified release
+  variant by `rosty.android.app`; `assemble<Variant>` depends on it). It parses `mapping.txt` (`R8Mapping`) and fails,
+  naming the class, when `dev.rosty.core.RustNative` or `RustEvents` (or `RustEvents.onEvent`), a class in the merged
+  manifest (application, activity, service, receiver, provider, activity-alias target, class-naming meta-data), a class a
+  module names in `-keep class` (the WorkManager workers) is renamed, removed or absent, or when a `@Serializable` model in
+  `dev.rosty.core.model` lost its `$serializer`, its `Companion` field or `Companion.serializer()`. The parser and the
+  checks have JVM tests: `gradle :build-logic:convention:test` (the gate runs it).
+- `scripts/check-apk.sh` runs `dexdump` on the packaged dex: `Ldev/rosty/core/RustNative;`, `RustEvents` and every manifest
+  component descriptor must be there, with the eight `RustNative` external funs and `onEvent` by name. This also covers
+  the `native` members, which `mapping.txt` does not list (a kept member without line numbers has no entry).
+
+Rules: no package wildcards, one-line reason above each rule, add a rule only when one of the two checks fails without
+it. `:core-bridge` keeps the JNI surface (`RustNative { *; }` and `RustEvents.onEvent`); the AGP default rules
+(`proguard-android-optimize.txt`) already keep every class with `native` methods under its name, so removing the
+`RustNative` line alone does not fail the check, while removing the `RustEvents` rule fails with
+`RustEvents.onEvent was renamed`. `:wa`, `:people`, `:shell`, `:map` and `:design` have no rules. The catalog is not minified.
+
 **Release builds only.** The checks never build debug Rust or debug APKs: a debug `librosty_ffi` is 90 MB per ABI and debug builds filled the disk,
 which made agents delete `target/` and rebuild everything (40 to 70 minutes). Host Rust (tests, `cargoBuildHost`, which copies `target/checks/librosty_ffi.so`)
 uses `[profile.checks]` in the root `Cargo.toml` (inherits release, `lto = false`, `codegen-units = 16`, `incremental = false` because incremental caches cost gigabytes of the small disk; unchanged crates are still not rebuilt, and fat LTO is not paid per test binary).

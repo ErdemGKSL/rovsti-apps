@@ -46,3 +46,7 @@ gradlePlugin {
         }
     }
 }
+
+dependencies {
+    testImplementation(libs.junit)
+}

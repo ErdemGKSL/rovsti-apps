@@ -33,8 +33,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.rosty.design.ios.foundation.IosCapsule
@@ -47,6 +49,10 @@ import dev.rosty.design.ios.foundation.LocalIosContentColor
 import dev.rosty.design.ios.foundation.LocalIosTextStyle
 import dev.rosty.design.ios.foundation.iosGlass
 import dev.rosty.design.shapes.ContinuousRoundedRectangle
+import dev.rosty.design.theme.RostyTheme
+import dev.rosty.design.theme.glassDestructiveInk
+import dev.rosty.design.theme.glassDestructiveWash
+import dev.rosty.design.theme.isDestructiveTint
 import dev.rosty.design.theme.readableOn
 
 /**
@@ -148,6 +154,17 @@ fun IosButton(
         label = "IosButtonPress",
     )
 
+    // A Glass button with a destructive tint sits on a legibility plate (a soft theme wash) and a semibold label, so
+    // the red reaches 3:1 over any backdrop while the refracted rim stays visible.
+    val destructiveGlass =
+        style == IosButtonStyle.Glass &&
+            (
+                role == IosButtonRole.Destructive ||
+                    isDestructiveTint(tint, listOf(RostyTheme.colors.destructive, colors.systemRed))
+            )
+    val plateWash = if (destructiveGlass) glassDestructiveWash(colors.isDark) else Color.Transparent
+    val plate = plateWash.compositeOver(if (colors.isDark) Color.Black else Color.White)
+
     val contentColor =
         when (style) {
             // Plain is the only style that ignores the tint entirely.
@@ -164,7 +181,11 @@ fun IosButton(
             }
 
             IosButtonStyle.Glass -> {
-                if (tint.isSpecified || role == IosButtonRole.Destructive) resolvedTint else colors.label
+                when {
+                    destructiveGlass -> glassDestructiveInk(plate, resolvedTint)
+                    tint.isSpecified || role == IosButtonRole.Destructive -> resolvedTint
+                    else -> colors.label
+                }
             }
         }
 
@@ -188,6 +209,7 @@ fun IosButton(
                     style = IosGlassStyle.Regular,
                     spec = IosGlassSpec.Control,
                     tint = if (tint.isSpecified) tint else Color.Unspecified,
+                    wash = plateWash,
                     debugTag = debugTag,
                 )
             }
@@ -247,7 +269,12 @@ fun IosButton(
     ) {
         CompositionLocalProvider(
             LocalIosContentColor provides contentColor.copy(alpha = if (enabled) 1f else 0.3f),
-            LocalIosTextStyle provides IosTheme.typography.body,
+            LocalIosTextStyle provides
+                if (destructiveGlass) {
+                    IosTheme.typography.body.copy(fontWeight = FontWeight.SemiBold)
+                } else {
+                    IosTheme.typography.body
+                },
         ) {
             content()
         }

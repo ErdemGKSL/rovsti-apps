@@ -96,6 +96,8 @@ fun GlassCircleButton(
     forceFlat: Boolean = false,
     // Dims the glass without an outer layer: an alpha layer around the node would cut the 24 dp shadow to a square.
     alpha: Float = 1f,
+    // A legibility plate drawn over the glass (not over the rim shadow); used by destructive glyphs.
+    wash: Color = Color.Transparent,
     debugTag: String = "button.icon",
     content: @Composable () -> Unit,
 ) {
@@ -168,6 +170,7 @@ fun GlassCircleButton(
                     .then(if (alpha < 1f) Modifier.graphicsLayer { this.alpha = alpha } else Modifier)
                     .clip(GlassCircleShape)
                     .then(backgroundModifier)
+                    .then(if (useGlass && wash.alpha > 0f) Modifier.background(wash) else Modifier)
                     .then(elasticStretch.modifier),
         ) {
             CompositionLocalProvider(LocalIosContentColor provides contentColor) {

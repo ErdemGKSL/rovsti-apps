@@ -11,6 +11,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.contentDescription
@@ -23,11 +24,15 @@ import dev.rosty.design.ios.component.IosButtonSizing
 import dev.rosty.design.ios.component.IosButtonStyle
 import dev.rosty.design.ios.component.IosText
 import dev.rosty.design.ios.foundation.IosControlSize
+import dev.rosty.design.ios.foundation.IosTheme
 import dev.rosty.design.ios.foundation.LocalIosBackdrop
 import dev.rosty.design.ios.foundation.LocalIosContentColor
 import dev.rosty.design.theme.RostyTheme
 import dev.rosty.design.theme.Sizes
 import dev.rosty.design.theme.Spacing
+import dev.rosty.design.theme.glassDestructiveInk
+import dev.rosty.design.theme.glassDestructiveWash
+import dev.rosty.design.theme.isDestructiveTint
 
 /** A disabled control keeps its shape and fades to this alpha (glisse `.lg-button:disabled`). */
 const val DisabledAlpha = 0.35f
@@ -51,8 +56,14 @@ fun GlassIconButton(
     enabled: Boolean = true,
     tint: Color = Color.Unspecified,
 ) {
+    val colors = RostyTheme.colors
+    val destructive = isDestructiveTint(tint, listOf(colors.destructive, IosTheme.colors.systemRed))
+    val dark = IosTheme.colors.isDark
+    val wash = if (destructive) glassDestructiveWash(dark) else Color.Transparent
+    val plate = wash.compositeOver(if (dark) Color.Black else Color.White)
     GlassCircleButton(
         onClick = onClick,
+        wash = wash,
         modifier = modifier.semantics { this.contentDescription = contentDescription },
         alpha = if (enabled) 1f else DisabledAlpha,
         size = Sizes.button,
@@ -60,7 +71,12 @@ fun GlassIconButton(
         enabled = enabled,
         debugTag = "button.icon",
     ) {
-        RostyIcon(icon, null, tint = tint.takeOrElse { LocalIosContentColor.current }, size = IconSize)
+        val ink =
+            when {
+                destructive -> glassDestructiveInk(plate, tint)
+                else -> tint.takeOrElse { LocalIosContentColor.current }
+            }
+        RostyIcon(icon, null, tint = ink, size = IconSize)
     }
 }
 

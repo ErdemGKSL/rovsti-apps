@@ -2,6 +2,8 @@ package dev.rosty.design.theme
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.isSpecified
+import androidx.compose.ui.graphics.lerp
 import kotlin.math.pow
 
 /** WCAG 2.x relative luminance of the sRGB colour; alpha is ignored (composite first). */
@@ -85,5 +87,39 @@ fun scrimAlphaFor(
     return needed.toFloat().coerceIn(floor, max)
 }
 
+/**
+ * The legibility plate under a destructive glass label: white 0.55 in light, black 0.45 in dark (a soft wash, so the
+ * refracted rim stays visible around it).
+ */
+fun glassDestructiveWash(dark: Boolean): Color =
+    if (dark) Color.Black.copy(alpha = 0.45f) else Color.White.copy(alpha = 0.55f)
+
+/**
+ * The destructive ink on a glass [plate] (opaque): [destructive] itself when it reaches 3:1 on the plate, otherwise a
+ * deeper red on a light plate, or a lighter red on a dark one, whichever first reaches 3:1.
+ */
+fun glassDestructiveInk(
+    plate: Color,
+    destructive: Color,
+): Color {
+    if (contrastRatio(destructive, plate) >= GLASS_INK_TARGET) return destructive
+    val target = if (relativeLuminance(plate) > 0.18) Color(0xFF5A0A10) else Color(0xFFFFD2CF)
+    var best = destructive
+    for (step in 1..GLASS_INK_STEPS) {
+        val candidate = lerp(destructive, target, step / GLASS_INK_STEPS.toFloat())
+        best = candidate
+        if (contrastRatio(candidate, plate) >= GLASS_INK_TARGET) return candidate
+    }
+    return best
+}
+
+/** True when [tint] is the theme's destructive red (any of the known destructive reds), the glass plate trigger. */
+fun isDestructiveTint(
+    tint: Color,
+    destructives: List<Color>,
+): Boolean = tint.isSpecified && destructives.any { it == tint }
+
+private const val GLASS_INK_TARGET = 3.0
+private const val GLASS_INK_STEPS = 10
 private const val LINEAR_CUTOFF = 0.04045
 private const val LINEAR_SLOPE = 12.92

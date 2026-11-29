@@ -145,3 +145,15 @@ are listed with what each one costs in the [decision record](decisions/stops-map
 4. Hardware bitmaps for the cached tiles (`Bitmap.Config.HARDWARE`), so drawing them uploads no texture.
 
 Still above 8.3 ms after all four: fill in the numbers in the decision record and open it.
+
+## Cold start with and without the baseline profile (E8.3)
+
+Run `StartupBenchmark` per app on the phone (`docs/kotlin-ui/toolchain.md`, Performance) and fill in the median
+`timeToInitialDisplayMs`:
+
+| App | Cold, no compilation | Cold, with the profile | Warm, with the profile |
+| --- | --- | --- | --- |
+| Phone | | | |
+| Contacts | | | |
+| Messages | | | |
+| Stops | | | |

@@ -73,6 +73,8 @@ if [[ -z "${SKIP_GRADLE:-}" ]]; then
   fi
   # E1.21 AC3: the hot composables must be restartable skippable in the compiler report. -PcomposeReports changes the
   # compiler arguments of :design (a recompile), so it runs as its own invocation after the test run.
+  # E8.3: the :benchmark module (Macrobenchmark, baseline profile generator) only compiles here: no device to run it.
+  step "gradle :benchmark:compilePlainBenchmarkKotlin" gradle :benchmark:compilePlainBenchmarkKotlin
   step "gradle :design:checkComposeStability (-PcomposeReports)" \
     gradle -PcomposeReports=true :design:checkComposeStability
   # A golden no test compares any more is dead weight that hides deletions; needs the run above.

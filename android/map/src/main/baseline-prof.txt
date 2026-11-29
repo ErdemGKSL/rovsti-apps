@@ -1,0 +1,11 @@
+# Hand-written baseline profile rules for :map (E8.3): tile rasterising and static map painting.
+# Descriptors are checked against the compiled classes by BaselineProfileRulesTest; regenerate real rules on a device
+# with :benchmark BaselineProfileGenerator (docs/kotlin-ui/toolchain.md, Performance).
+HSPLdev/rosty/map/MapTiles;->**(**)**
+HSPLdev/rosty/map/StaticMapPainter;->**(**)**
+HSPLdev/rosty/map/PreparedTile;->**(**)**
+HSPLdev/rosty/map/TileRasterizer;->**(**)**
+Ldev/rosty/map/MapTiles;
+Ldev/rosty/map/StaticMapPainter;
+Ldev/rosty/map/PreparedTile;
+Ldev/rosty/map/TileRasterizer;

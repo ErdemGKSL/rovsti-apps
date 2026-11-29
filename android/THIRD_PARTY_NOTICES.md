@@ -99,6 +99,14 @@ SOFTWARE.
 - Source: https://developer.android.com/jetpack/androidx/releases/work. Licence: Apache-2.0. Copyright The Android Open Source Project.
 - Used for: the Contacts people-sync worker (X.1b). Pinned in `gradle/libs.versions.toml` (`work`); no module depends on it before X.1b.
 
+## AndroidX ProfileInstaller (profileinstaller 1.4.1) and Macrobenchmark (benchmark-macro-junit4 1.5.0)
+
+- Source: https://developer.android.com/jetpack/androidx/releases/profileinstaller and
+  https://developer.android.com/jetpack/androidx/releases/benchmark. Licence: Apache-2.0. Copyright The Android Open Source
+  Project.
+- Status: used. Every app depends on profileinstaller (installs the baseline profile on first launch); `:benchmark` uses
+  Macrobenchmark, UiAutomator 2.4.1 and AndroidX Test ext-junit 1.2.1 (all Apache-2.0) and is never shipped.
+
 ## AndroidX Biometric (biometric 1.1.0) and Fragment (fragment 1.9.1)
 
 - Source: https://developer.android.com/jetpack/androidx/releases/biometric and

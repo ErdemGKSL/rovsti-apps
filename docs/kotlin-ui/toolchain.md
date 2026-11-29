@@ -109,3 +109,44 @@ Unit tests and Roborazzi run on the release unit-test variant (`testReleaseUnitT
 
 **Never `cargo clean`, never delete `target/` or run `rm -rf android/**/build`.** Incremental release builds are fast; a clean one is not. If disk is low,
 delete only `target/checks` or the `build/` of one Android module, never all of them.
+
+## Performance (E8.3: baseline profiles and `:benchmark`)
+
+**Profiles.** Every app depends on `androidx.profileinstaller` 1.4.1 (added by `rosty.android.app`), so a sideloaded APK,
+which has no Play cloud profile, still installs its profile on first launch. AGP merges `src/main/baseline-prof.txt` of
+each app with the ones of `:design` and `:map` (and the Compose libraries' own) into `assets/dexopt/baseline.prof` and
+`baseline.profm`; check with `unzip -l <release apk> | grep dexopt`. The files are hand-written: per class an
+`HSPL<class>;->**(**)**` rule (hot and startup methods) and a plain `L<class>;` line, for the first screen, the view
+model and rows, `OverlayHost` and the context menu, the backdrop and `liquidGlass` draw path, the map node and tile
+pipeline (Stops), and `RustNative`/`Rust`/the typed call codecs. No package wildcards. `BaselineProfileRulesTest` in each
+module (helper `dev.rosty.testing.BaselineProfileRules`) fails and names every rule whose class no longer exists, so a
+rename cannot leave a dead rule behind.
+
+**Benchmarks.** `android/benchmark` is a `com.android.test` module (Macrobenchmark 1.5.0, UiAutomator 2.4.1) with one
+build type, `benchmark` (not debuggable, falls back to the target's release variant, signed with the SDK debug key). The
+target is Phone's `plain` flavour; `-Pbenchmark.target=:stops` (or `:contacts`, `:messages`) points it at another app.
+The gate only compiles it (`:benchmark:compilePlainBenchmarkKotlin`); there is no device on the agent machine.
+
+On a device or emulator (USB debugging on), install the target's release APK signed (`-Prosty.devSign=true` or the
+release key), then:
+
+```
+cd android
+./gradlew -Prosty.devSign=true :phone:installPlainRelease
+./gradlew :benchmark:connectedPlainBenchmarkAndroidTest                      # all journeys
+./gradlew :benchmark:connectedPlainBenchmarkAndroidTest \
+  -Pandroid.testInstrumentationRunnerArguments.class=dev.rosty.benchmark.StartupBenchmark
+./gradlew -Pbenchmark.target=:stops :benchmark:connectedPlainBenchmarkAndroidTest   # MapPanBenchmark on Stops
+```
+
+Journeys: `StartupBenchmark` (cold without compilation, cold and warm with the profile; the gap is what the profile
+buys), `ListScrollBenchmark` (fling the first list), `MenuOpenBenchmark` (long press a row, open and close the menu),
+`MapPanBenchmark` (pan the Stops map). Frame journeys report `frameDurationCpuMs` and `frameOverrunMs` p50/p90/p99;
+budget 8.33 ms at 120 Hz (SKILL `references/performance.md`).
+
+**Regenerating the profile on a device.** Run `BaselineProfileGenerator` for the app
+(`-Pandroid.testInstrumentationRunnerArguments.class=dev.rosty.benchmark.BaselineProfileGenerator`); the result is
+`*-baseline-prof.txt` under the module's `build/outputs/connected_android_test_additional_output/`. Merge its app and
+`dev/rosty/design` lines into the module's `src/main/baseline-prof.txt` (keep the hand-written rules; run
+`BaselineProfileRulesTest`), rebuild the release APK and re-run `StartupBenchmark`. E8.7 records the owner's cold-start
+numbers (no profile, profile) per app.

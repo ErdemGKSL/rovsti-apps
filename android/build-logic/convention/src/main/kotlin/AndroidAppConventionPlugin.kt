@@ -3,7 +3,9 @@ import com.android.build.api.dsl.ApplicationExtension
 import com.android.build.api.variant.ApplicationAndroidComponentsExtension
 import org.gradle.api.Plugin
 import org.gradle.api.Project
+import org.gradle.api.artifacts.VersionCatalogsExtension
 import org.gradle.kotlin.dsl.configure
+import org.gradle.kotlin.dsl.dependencies
 
 /**
  * Common config for the app modules plus release signing from the environment (docs/kotlin-ui/toolchain.md):
@@ -18,6 +20,10 @@ class AndroidAppConventionPlugin : Plugin<Project> {
         with(target) {
             pluginManager.apply("com.android.application")
             registerR8KeepChecks()
+            // E8.3: ProfileInstaller installs the merged baseline profile (src/main/baseline-prof.txt of the app and of
+            // :design, :map) on first launch of a sideloaded APK and makes AGP package assets/dexopt/baseline.prof.
+            val catalog = extensions.getByType(VersionCatalogsExtension::class.java).named("libs")
+            dependencies { add("implementation", catalog.findLibrary("androidx-profileinstaller").get()) }
             extensions.configure<ApplicationExtension> {
                 configureCommon()
                 // Unit tests exist only for testBuildType (debug by default); the checks run release only.

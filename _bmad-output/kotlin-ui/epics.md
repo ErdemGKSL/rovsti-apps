@@ -2101,7 +2101,7 @@ Round 1 plan: `_bmad-output/kotlin-ui/plans/round-21.md` (base `53832390`).
 |---|---|---|---|
 | E8.1 | Release build types, signing from env, versionCode scheme, ABI policy | R1 | in-progress (round 21 step 2; build types, signing env, versionCode, arm64 already in place; scripts still GPUI) |
 | E8.2 | R8 and resource shrinking with minimal keep rules | R1 | done (round 21 step 3: `check<Variant>R8Keeps`, `R8MappingTest`, dexdump step in `check-apk.sh`; device row in `acceptance.md`) |
-| E8.3 | Baseline profiles and the Macrobenchmark module | R1 | in-progress (round 21 step 4) |
+| E8.3 | Baseline profiles and the Macrobenchmark module | R1 | done (round 21 step 4: hand-written profiles for the apps, :design and :map, profileinstaller 1.4.1, `:benchmark` compiled by the gate; device runs in E8.7) |
 | E8.4 | In-place upgrade: migration tests for all apps, data and role checklist | R1 | in-progress (round 21 step 5; per-app `*MigrationTest` exist, `upgrade.md` missing) |
 | E8.5 | Docs: architecture, android.md, CLAUDE.md rules, screenshots, notices audit | R1 | in-progress (round 21 step 7) |
 | E8.7 | Owner device acceptance checklist (runs before removal) | R1 | in-progress (round 21 step 8 writes the checklist; then waits for the owner's sign-off) |

@@ -208,15 +208,7 @@ impl Store {
              AND NOT EXISTS (SELECT 1 FROM chats c WHERE c.jid = m.chat
                  AND (c.hidden = 1 OR (c.cleared_ts IS NOT NULL AND m.ts <= c.cleared_ts)))";
         let columns = "m.chat, m.id, m.ts, m.from_me, m.sender, m.sender_name, m.text";
-        let rows: Vec<(
-            String,
-            String,
-            i64,
-            bool,
-            Option<String>,
-            Option<String>,
-            String,
-        )> = match search::fts_query(&terms) {
+        let rows: Vec<Row> = match search::fts_query(&terms) {
             Some(fts) => {
                 let sql = format!(
                     "SELECT {columns} FROM message_fts f

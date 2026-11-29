@@ -3517,7 +3517,7 @@ struct BlockedReadReq {
 }
 
 fn blocked_read(req: BlockedReadReq) -> Result<WithHandle<BlockedAns>, FfiError> {
-    with(req.handle, |store| read_blocked(store)).map(|out| handled(req.handle, out))
+    with(req.handle, read_blocked).map(|out| handled(req.handle, out))
 }
 
 fn blocked_read_cases() -> Vec<Case> {

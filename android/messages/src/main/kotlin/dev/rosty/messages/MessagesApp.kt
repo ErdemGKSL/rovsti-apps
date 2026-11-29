@@ -119,7 +119,9 @@ fun MessagesApp(
                 onRoleResult = { container.refreshSmsRole() },
             )
         }
-        entry<MessagesRoute.SmsThread> { route -> SmsThreadPage(container, route, pop) { navigator.push(it) } }
+        entry<MessagesRoute.SmsThread> { route ->
+            SmsThreadPage(container, route, pop, onOpen = { navigator.push(it) }, onReplace = navigator::replaceTop)
+        }
         entry<MessagesRoute.WaThread> { route ->
             WaVaultGated(container) { WaThreadPage(container, route, navigator, pop) }
         }

@@ -6,8 +6,6 @@ import androidx.lifecycle.viewModelScope
 import dev.rosty.core.Outcome
 import dev.rosty.core.model.messages.SmsThreadRow
 import dev.rosty.core.model.search.WireContact
-import dev.rosty.core.model.wa.WaTarget
-import dev.rosty.core.model.wa.WaTargetRequest
 import dev.rosty.core.ops.WaOps
 import dev.rosty.design.text.UiText
 import dev.rosty.messages.MessagesRoute
@@ -27,7 +25,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.emptyFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 
@@ -129,73 +126,27 @@ class NewConversationViewModel(
         }
     }
 
+    /** The one place that finds a number's SMS or WhatsApp chat (also the thread menus' "Switch to ..."). */
+    private val channels = ChannelSwitch(sms, wa, waOps, e164)
+
     fun openSms(option: RecipientOption) {
         viewModelScope.launch {
-            val existing = threadFor(option.number, sms.threads().first())
-            val draft = ui.value.share?.text
-            val route =
-                if (existing != null) {
-                    MessagesRoute.SmsThread(existing, listOf(option.number), draft)
-                } else {
-                    MessagesRoute.SmsThread(0, listOf(option.number), draft)
-                }
-            effectChannel.trySend(NewConversationEffect.Open(route))
+            effectChannel.trySend(NewConversationEffect.Open(channels.toSms(option.number, ui.value.share?.text)))
         }
     }
 
     fun openWhatsApp(option: RecipientOption) {
         viewModelScope.launch {
-            val number = e164(option.number) ?: option.number
-            val answer = (waOps.target(WaTargetRequest(listOf(number), emptyList())) as? Outcome.Ok)?.value
-            val draft = ui.value.share?.text
             // The files shared in (one or several) open the send preview of the chat (E6-WA R3).
             val files =
                 ui.value.share
                     ?.files()
                     .orEmpty()
-            when (val target = answer?.target) {
-                is WaTarget.Chat -> {
-                    effectChannel.trySend(
-                        NewConversationEffect.Open(MessagesRoute.WaThread(target.jid, draft, share = files)),
-                    )
-                }
-
-                is WaTarget.Number -> {
-                    val gateway = wa.gateway()
-                    val users = gateway?.lookupUsers(listOf(target.jid))
-                    val user = (users as? Outcome.Ok)?.value?.firstOrNull()
-                    when {
-                        users == null || users is Outcome.Err -> {
-                            toast(R.string.new_wa_cant_check)
-                        }
-
-                        user?.onWhatsapp == true -> {
-                            effectChannel.trySend(
-                                NewConversationEffect.Open(MessagesRoute.WaThread(user.jid, draft, share = files)),
-                            )
-                        }
-
-                        else -> {
-                            effectChannel.trySend(
-                                NewConversationEffect.Toast(UiText.Res(R.string.new_wa_not_on, listOf(option.title))),
-                            )
-                        }
-                    }
-                }
-
-                WaTarget.NeedsCountryCode -> {
-                    toast(R.string.new_wa_country_code)
-                }
-
-                else -> {
-                    toast(R.string.new_wa_cant_check)
-                }
+            when (val result = channels.toWhatsApp(option.number, option.title, ui.value.share?.text, files)) {
+                is ChannelSwitch.Result.Open -> effectChannel.trySend(NewConversationEffect.Open(result.route))
+                is ChannelSwitch.Result.Toast -> effectChannel.trySend(NewConversationEffect.Toast(result.text))
             }
         }
-    }
-
-    private fun toast(id: Int) {
-        effectChannel.trySend(NewConversationEffect.Toast(UiText.Res(id)))
     }
 
     companion object {

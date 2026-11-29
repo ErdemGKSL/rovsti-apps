@@ -44,6 +44,7 @@ import dev.rosty.design.text.resolve
 import dev.rosty.messages.MessagesContainer
 import dev.rosty.messages.MessagesRoute
 import dev.rosty.messages.R
+import dev.rosty.messages.compose.ChannelSwitch
 import dev.rosty.messages.compose.presentForward
 import dev.rosty.messages.inbox.InboxAction
 import dev.rosty.messages.inbox.presentMute
@@ -173,6 +174,8 @@ fun SmsThreadPage(
     route: MessagesRoute.SmsThread,
     onBack: () -> Unit,
     onOpen: (MessagesRoute) -> Unit = {},
+    /** Opens a route in this page's place (Back returns to where the thread was opened from). */
+    onReplace: (MessagesRoute) -> Unit = onOpen,
 ) {
     val context = LocalContext.current
     val res = LocalResources.current
@@ -435,6 +438,33 @@ fun SmsThreadPage(
                                         message = res.getString(R.string.thread_clear_confirm),
                                         cancelLabel = res.getString(R.string.inbox_cancel),
                                     )
+                                },
+                                // E6-WA R7: the same person on WhatsApp, the unsent text carried over.
+                                route.addresses.singleOrNull()?.takeIf {
+                                    ChannelSwitch.offersWhatsApp(container.wa.linkState.value, route.addresses)
+                                }?.let { number ->
+                                    MenuItem.Action(res.getString(R.string.thread_switch_whatsapp), RostyIcons.WhatsApp) {
+                                        container.scope.launch {
+                                            when (
+                                                val result =
+                                                    container.channels.toWhatsApp(
+                                                        number,
+                                                        model.state.value.title,
+                                                        composer.text.toString(),
+                                                    )
+                                            ) {
+                                                is ChannelSwitch.Result.Open -> {
+                                                    composer.setTextAndPlaceCursorAtEnd("")
+                                                    model.onDraft("")
+                                                    onReplace(result.route)
+                                                }
+
+                                                is ChannelSwitch.Result.Toast -> {
+                                                    overlays.showToast(result.text.resolve(context))
+                                                }
+                                            }
+                                        }
+                                    }
                                 },
                                 // M43: the next chat with unread messages, in the inbox's order.
                                 MenuItem.Action(res.getString(R.string.tools_next_unread), RostyIcons.ArrowDown) {

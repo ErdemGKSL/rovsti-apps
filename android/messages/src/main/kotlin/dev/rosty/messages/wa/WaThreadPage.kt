@@ -51,6 +51,7 @@ import dev.rosty.messages.conversation.ConversationScreen
 import dev.rosty.messages.conversation.MediaAnchors
 import dev.rosty.messages.conversation.bubblesOf
 import dev.rosty.messages.conversation.handlePill
+import dev.rosty.messages.compose.ChannelSwitch
 import dev.rosty.messages.conversation.headerMenu
 import dev.rosty.messages.conversation.rememberDayLabels
 import dev.rosty.messages.conversation.rememberDetector
@@ -562,7 +563,7 @@ fun WaThreadPage(
                                 number?.let { res.getString(R.string.tools_copy_number) to it },
                             ),
                         extra =
-                            listOf(
+                            listOfNotNull(
                                 MenuItem.Action(
                                     res.getString(
                                         R.string.wa_disappearing_current,
@@ -570,6 +571,19 @@ fun WaThreadPage(
                                     ),
                                     RostyIcons.Clock,
                                 ) { overlays.presentWaTimer(res, model) },
+                                // E6-WA R7: the same person by SMS (a chat with a phone number), the unsent text
+                                // carried over; this page is replaced, so Back returns to where it was opened from.
+                                number?.takeIf { ChannelSwitch.offersSms(jid, it) }?.let { pn ->
+                                    MenuItem.Action(res.getString(R.string.thread_switch_sms), RostyIcons.Sms) {
+                                        scope.launch {
+                                            val draft = composer.text.toString()
+                                            val target = container.channels.toSms(pn, draft)
+                                            composer.setTextAndPlaceCursorAtEnd("")
+                                            model.onDraft("")
+                                            navigator.replaceTop(target)
+                                        }
+                                    }
+                                },
                             ),
                     ),
                 onFindQuery = host.tools::setQuery,

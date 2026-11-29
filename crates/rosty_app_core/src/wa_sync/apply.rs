@@ -898,6 +898,12 @@ pub(super) fn apply_event(
             touched(out, &jid);
         }
         GatewayEvent::ChatMerged { from, into } => chat_merged(ids, from, into, at_ms, out)?,
+        // E6-WA R7: my phone answered a request for older messages.
+        GatewayEvent::HistoryAnswered { chat, older, .. } => {
+            let jid = chat_key(ids, chat)?;
+            super::search::history_answered(conn, &jid, *older)?;
+            touched(out, &jid);
+        }
         GatewayEvent::Profile(profile) => {
             ids.learn_alt(
                 Some(&profile.jid),

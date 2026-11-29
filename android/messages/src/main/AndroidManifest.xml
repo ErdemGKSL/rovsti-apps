@@ -105,6 +105,15 @@
                 <data android:mimeType="image/*" />
                 <data android:mimeType="video/*" />
             </intent-filter>
+            <!-- A WhatsApp group invite link from another app opens the join preview (E6-WA R7). No app-link verification:
+                 Android asks which app opens it, so WhatsApp itself stays a choice. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" />
+                <data android:host="chat.whatsapp.com" />
+            </intent-filter>
         </activity>
 
         <!-- WhatsApp handoff from a sibling Rosty app: only same-signed apps hold the permission. -->

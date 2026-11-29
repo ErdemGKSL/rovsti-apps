@@ -37,6 +37,7 @@ macro_rules! gateway_fn {
     };
 }
 
+mod account;
 mod actions;
 mod groups;
 mod live;
@@ -69,6 +70,7 @@ pub(super) const TABLES: &[&[OpSpec]] = &[
     actions::OPS,
     rich::OPS,
     groups::OPS,
+    account::OPS,
 ];
 
 /// Media and pictures up to this size travel inside the JSON answer; larger ones become a file.
@@ -161,6 +163,10 @@ pub(crate) fn map_error(error: ClientError) -> FfiError {
             }
             if let Some(source) = api.limit_source {
                 detail["source"] = json!(source);
+            }
+            // E6-WA R7: `media_expired` on a download whose link expired.
+            if let Some(reason) = api.reason {
+                detail["reason"] = json!(reason);
             }
             FfiError::invalid(api.message).with_detail(detail)
         }

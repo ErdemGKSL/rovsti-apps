@@ -64,6 +64,9 @@ class WaMedia(
     /** The messages whose file is being downloaded right now, or was tapped and is on its way. */
     val busy: StateFlow<Set<String>> get() = downloads.busy
 
+    /** E6-WA R7: the expired-media phase of each message being asked again (`asking`, `gone`, `failed`, ...). */
+    val retries: StateFlow<Map<String, String>> get() = downloads.retries
+
     /** The thumbnail file of [row] when it is already known; [ensureThumb] finds the others. */
     fun thumb(row: WaSyncMessage): File? = thumbs[row.id]
 

@@ -92,7 +92,8 @@ private const val GLYPH_RATIO = 0.55f
 private const val CAP_HEIGHT = 0.72f
 
 /**
- * A round avatar: a [photo] or [photoModel], or the initials of [name] on [avatarColor], or a person glyph when there are none. The
+ * A round avatar: a [photo] or [photoModel], or the initials of [name] on [avatarColor], or a person glyph when there are none
+ * (a group glyph for a [group]). The
  * initials are measured once in `drawWithCache` (the layout is rebuilt only when the size or text changes) and the
  * text size follows the avatar's pixels, not the font scale. Decorative unless [contentDescription] is given.
  */
@@ -110,13 +111,15 @@ fun Avatar(
     // On a call's aura the palette colour can match the backdrop: the initials sit on a 22 % white disc with a 0.5 dp
     // white 40 % rim instead (photos are unchanged).
     onAura: Boolean = false,
+    // A group with no picture shows the group glyph instead of a person's.
+    group: Boolean = false,
 ) {
     if (photoModel == null) {
-        AvatarFace(name, modifier, size, photo, colorKey, contentDescription, onAura)
+        AvatarFace(name, modifier, size, photo, colorKey, contentDescription, onAura, group)
         return
     }
     Box(modifier.size(size).clip(CircleShape)) {
-        AvatarFace(name, Modifier, size, photo, colorKey, contentDescription, onAura)
+        AvatarFace(name, Modifier, size, photo, colorKey, contentDescription, onAura, group)
         RowImage(photoModel, size)
     }
 }
@@ -130,6 +133,7 @@ private fun AvatarFace(
     colorKey: String,
     contentDescription: String?,
     onAura: Boolean = false,
+    group: Boolean = false,
 ) {
     val described =
         if (contentDescription !=
@@ -160,7 +164,12 @@ private fun AvatarFace(
                 .then(if (onAura) Modifier.border(AuraRimWidth, AuraRim, CircleShape) else Modifier),
             contentAlignment = Alignment.Center,
         ) {
-            RostyIcon(RostyIcons.Person, null, tint = Color.White, size = size * GLYPH_RATIO)
+            RostyIcon(
+                if (group) RostyIcons.People else RostyIcons.Person,
+                null,
+                tint = Color.White,
+                size = size * GLYPH_RATIO,
+            )
         }
         return
     }

@@ -1,0 +1,11 @@
+{
+ "expect": {
+  "method": "POST",
+  "path": "/v1/blocklist",
+  "body": {
+   "jid": "777000000000082@lid",
+   "block": true
+  }
+ },
+ "status": 204
+}

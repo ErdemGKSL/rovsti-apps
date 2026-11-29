@@ -98,6 +98,12 @@ pub struct StatusItem {
     /// I have seen it (here, or a read receipt went out for it).
     #[serde(default, skip_serializing_if = "is_false")]
     pub viewed: bool,
+    /// My updates: how many people viewed it (E6-WA R7). Older gateways omit it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub views: Option<u32>,
+    /// My update was posted through this gateway, which can delete it for everyone (E6-WA R7).
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub revocable: bool,
 }
 
 impl StatusItem {

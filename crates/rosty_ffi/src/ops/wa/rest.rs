@@ -467,6 +467,12 @@ pub(super) struct IdRef {
     id: String,
 }
 
+impl IdRef {
+    pub(super) fn id(&self) -> &str {
+        &self.id
+    }
+}
+
 #[derive(Deserialize)]
 pub(super) struct Ids {
     ids: Vec<String>,

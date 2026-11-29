@@ -98,6 +98,9 @@ sealed interface InboxAction {
         val filter: InboxFilter,
     ) : InboxAction
 
+    /** E6-WA R7: "Search on the gateway" under the Messages section. */
+    data object SearchGateway : InboxAction
+
     /** A search hit: its conversation, told to reveal the message. */
     data class OpenRoute(
         val route: MessagesRoute,

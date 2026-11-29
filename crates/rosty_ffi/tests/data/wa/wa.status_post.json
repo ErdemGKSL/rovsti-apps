@@ -1,0 +1,23 @@
+{
+ "expect": {
+  "method": "POST",
+  "path": "/v1/statuses",
+  "body": {
+   "kind": "text",
+   "text": "Günaydın",
+   "background_argb": 4278932372,
+   "audience": {
+    "mode": "except",
+    "jids": [
+     "777000000000082@lid"
+    ]
+   }
+  }
+ },
+ "status": 200,
+ "body": {
+  "id": "ST1",
+  "timestamp_ms": 1790000000000,
+  "recipients": 2
+ }
+}

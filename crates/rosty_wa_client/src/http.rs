@@ -19,6 +19,11 @@ use rosty_wa_proto::{
     SetMuted, SetPresence, StarMessage, StatusList, Subgroup, SubscribePresence,
     UnsubscribePresence, WaMessage, WaProfile, WaUser,
 };
+use rosty_wa_proto::{
+    AskHistory, BlockedContact, HistoryAsked, MediaReuploaded, PostStatus, PrivacyEntry,
+    PrivacySettings, ProfileChange, SearchHits, SearchQuery, SetBlocked, StatusPosted, StatusReply,
+    StatusViewer,
+};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use ureq::config::Config;
@@ -102,6 +107,30 @@ pub(crate) fn receipts_path(chat: &str, message_id: &str) -> String {
         routes::fill(routes::MESSAGE_RECEIPTS, "message_id", message_id),
         enc(chat)
     )
+}
+
+/// `POST /v1/messages/{id}/media/reupload?chat=` (E6-WA R7).
+pub(crate) fn reupload_path(chat: &str, message_id: &str) -> String {
+    format!(
+        "{}?chat={}",
+        routes::fill(routes::MEDIA_REUPLOAD, "message_id", message_id),
+        enc(chat)
+    )
+}
+
+/// `GET /v1/search?q=&chat=&before_ms=&limit=` (E6-WA R7).
+pub(crate) fn search_path(query: &SearchQuery) -> String {
+    let mut path = format!("{}?q={}", routes::SEARCH, enc(&query.q));
+    if let Some(chat) = &query.chat {
+        path.push_str(&format!("&chat={}", enc(chat)));
+    }
+    if let Some(before) = query.before_ms {
+        path.push_str(&format!("&before_ms={before}"));
+    }
+    if let Some(limit) = query.limit {
+        path.push_str(&format!("&limit={limit}"));
+    }
+    path
 }
 
 /// `GET /v1/groups/invite?code=` (E6-WA R6).
@@ -873,6 +902,84 @@ impl Gateway {
         self.get(&routes::fill(routes::GROUP_SUBGROUPS, "jid", jid))
     }
 
+    /// Posts an update of mine to its audience (E6-WA R7). A `status_changed`
+    /// event follows. An older gateway answers `NotFound`.
+    pub fn post_status(&self, req: &PostStatus) -> Result<StatusPosted, ClientError> {
+        self.post(routes::STATUS_POST, req)
+    }
+
+    /// Who viewed an update of mine, newest first (E6-WA R7).
+    pub fn status_viewers(&self, id: &str) -> Result<Vec<StatusViewer>, ClientError> {
+        self.get(&routes::fill(routes::STATUS_VIEWERS, "id", id))
+    }
+
+    /// Deletes an update of mine for everyone (E6-WA R7).
+    pub fn revoke_status(&self, id: &str) -> Result<(), ClientError> {
+        let path = routes::fill(routes::STATUS_REVOKE, "id", id);
+        self.exec(Method::POST, &path, true, Payload::None)
+            .map(drop)
+    }
+
+    /// Replies to someone's update in their 1:1 chat, the update quoted (E6-WA R7).
+    pub fn reply_status(&self, req: &StatusReply) -> Result<Sent, ClientError> {
+        self.post(routes::STATUS_REPLY, req)
+    }
+
+    /// The people I blocked, as WhatsApp lists them now (E6-WA R7).
+    pub fn blocklist(&self) -> Result<Vec<BlockedContact>, ClientError> {
+        self.get(routes::BLOCKLIST)
+    }
+
+    /// Blocks or unblocks a person (E6-WA R7). `Conflict` when WhatsApp refuses.
+    pub fn set_blocked(&self, req: &SetBlocked) -> Result<(), ClientError> {
+        self.post_unit(routes::BLOCKLIST, req)
+    }
+
+    /// My privacy settings, as WhatsApp reports them now (E6-WA R7).
+    pub fn privacy(&self) -> Result<PrivacySettings, ClientError> {
+        self.get(routes::PRIVACY)
+    }
+
+    /// Changes one privacy setting (E6-WA R7). `BadRequest` for a pair the
+    /// gateway does not offer.
+    pub fn set_privacy(&self, req: &PrivacyEntry) -> Result<(), ClientError> {
+        self.post_unit(routes::PRIVACY, req)
+    }
+
+    /// Changes my name, about or picture (E6-WA R7).
+    pub fn set_profile(&self, req: &ProfileChange) -> Result<(), ClientError> {
+        self.post_unit(routes::PROFILE, req)
+    }
+
+    /// Has the sender's phone upload expired media again (E6-WA R7); waits for
+    /// the phone (about 30 s at most).
+    pub fn reupload_media(
+        &self,
+        chat: &str,
+        message_id: &str,
+    ) -> Result<MediaReuploaded, ClientError> {
+        decode(self.exec(
+            Method::POST,
+            &reupload_path(chat, message_id),
+            true,
+            Payload::None,
+        )?)
+    }
+
+    /// Asks my phone for older messages of `chat` (E6-WA R7); the answer comes
+    /// as a `history_answered` event.
+    pub fn ask_history(&self, chat: &str, count: u32) -> Result<HistoryAsked, ClientError> {
+        self.post(
+            &routes::fill(routes::CHAT_HISTORY, "jid", chat),
+            &AskHistory { count },
+        )
+    }
+
+    /// Searches the gateway's store, newest first (E6-WA R7).
+    pub fn search(&self, query: &SearchQuery) -> Result<SearchHits, ClientError> {
+        self.get(&search_path(query))
+    }
+
     /// Archives, pins, mutes or marks a chat on every device. A `chat_meta`
     /// event follows.
     pub fn chat_action(&self, req: &ChatAction) -> Result<(), ClientError> {
@@ -1137,6 +1244,31 @@ mod tests {
         let local = GatewayUrl::parse("http://10.0.2.2:8787").unwrap();
         let req = request(Method::GET, &local, "/v1/chats?x=1", None, ()).unwrap();
         assert_eq!(req.uri().to_string(), "http://10.0.2.2:8787/v1/chats?x=1");
+    }
+
+    #[test]
+    fn account_paths_encode_their_parts() {
+        assert_eq!(
+            reupload_path("100000000001@s.whatsapp.net", "3EB0/1"),
+            "/v1/messages/3EB0%2F1/media/reupload?chat=100000000001%40s.whatsapp.net"
+        );
+        let q = SearchQuery {
+            q: "çay & simit".into(),
+            chat: Some("1@g.us".into()),
+            before_ms: Some(5),
+            limit: Some(20),
+        };
+        assert_eq!(
+            search_path(&q),
+            "/v1/search?q=%C3%A7ay%20%26%20simit&chat=1%40g.us&before_ms=5&limit=20"
+        );
+        assert_eq!(
+            search_path(&SearchQuery {
+                q: "a".into(),
+                ..Default::default()
+            }),
+            "/v1/search?q=a"
+        );
     }
 
     #[test]

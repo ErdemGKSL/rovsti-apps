@@ -1,0 +1,26 @@
+{
+ "expect": {
+  "method": "GET",
+  "path": "/v1/search?q=%C4%B1%C5%9F%C4%B1k&limit=20"
+ },
+ "status": 200,
+ "body": {
+  "hits": [
+   {
+    "chat": "100000000081@s.whatsapp.net",
+    "id": "A2",
+    "ts_ms": 2000,
+    "sender": "100000000081@s.whatsapp.net",
+    "text": "ışıkları kapat"
+   },
+   {
+    "chat": "100000000081@s.whatsapp.net",
+    "id": "A1",
+    "ts_ms": 1000,
+    "sender": "100000000081@s.whatsapp.net",
+    "text": "Işık yandı mı?"
+   }
+  ],
+  "more": true
+ }
+}

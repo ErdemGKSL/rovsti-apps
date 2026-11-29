@@ -92,6 +92,7 @@ pub fn router(state: AppState) -> Router {
         .merge(crate::rich_routes::routes())
         .merge(crate::group_routes::routes())
         .merge(crate::status_routes::routes())
+        .merge(crate::account_routes::routes())
         .merge(crate::people_routes::routes())
         .layer(axum::middleware::from_fn(crate::request_log::log_request))
         .with_state(state)

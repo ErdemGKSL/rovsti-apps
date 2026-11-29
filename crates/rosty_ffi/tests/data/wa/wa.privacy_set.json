@@ -1,0 +1,11 @@
+{
+ "expect": {
+  "method": "POST",
+  "path": "/v1/privacy",
+  "body": {
+   "category": "last",
+   "value": "none"
+  }
+ },
+ "status": 204
+}

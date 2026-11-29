@@ -337,6 +337,18 @@ class InboxViewModel(
         return digits.length >= MIN_QUERY_DIGITS && row.avatar.numbers.any { it.filter(Char::isDigit).contains(digits) }
     }
 
+    /** E6-WA R7: the gateway's matches added to the Messages section of the current query. */
+    private fun searchGateway() {
+        val search = search ?: return
+        val section = stateFlow.value.messages?.takeIf { it.gatewayOffered && !it.gatewayLoading } ?: return
+        val query = stateFlow.value.query.trim()
+        stateFlow.update { it.copy(messages = section.copy(gatewayLoading = true)) }
+        viewModelScope.launch {
+            val more = search.gateway(query, view.rows + view.archived, section)
+            stateFlow.update { if (it.query.trim() == query) it.copy(messages = more) else it }
+        }
+    }
+
     fun onAction(action: InboxAction) {
         when (action) {
             is InboxAction.Open -> {
@@ -345,6 +357,10 @@ class InboxViewModel(
 
             is InboxAction.OpenRoute -> {
                 effectChannel.trySend(InboxEffect.Open(action.route))
+            }
+
+            InboxAction.SearchGateway -> {
+                searchGateway()
             }
 
             is InboxAction.SetFilter -> {

@@ -938,6 +938,10 @@ data class StatusItem(
     @EncodeDefault(NEVER) val media: StatusMedia? = null,
     @SerialName("author_name") @EncodeDefault(NEVER) val authorName: String? = null,
     @EncodeDefault(NEVER) val viewed: Boolean = false,
+    /** My updates: how many viewed it (E6-WA R7); older gateways leave it out. */
+    @EncodeDefault(NEVER) val views: Int? = null,
+    /** My update can be deleted for everyone through this gateway (E6-WA R7). */
+    @EncodeDefault(NEVER) val revocable: Boolean = false,
 )
 
 @Serializable

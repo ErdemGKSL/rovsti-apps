@@ -9,7 +9,7 @@ import org.gradle.kotlin.dsl.configure
  * the alias inside the existing key), the same names the GPUI apps' `gpuiforge.json` use. The pre-rename
  * `ROVSTI_KEYSTORE` and `ROVSTI_KEY_ALIAS` are read when the new name is unset (old signing.env files). When any of
  * them is missing the release build type stays unsigned and the build still succeeds: CI and the agent machine have
- * no keystore.
+ * no keystore. `-Prosty.devSign=true` signs with the SDK debug keystore instead when there is no release key.
  */
 class AndroidAppConventionPlugin : Plugin<Project> {
     override fun apply(target: Project) {
@@ -45,6 +45,19 @@ class AndroidAppConventionPlugin : Plugin<Project> {
                             this.keyPassword = keyPassword
                         }
                     buildTypes.getByName("release").signingConfig = release
+                } else if (providers.gradleProperty("rosty.devSign").orNull == "true") {
+                    // -Prosty.devSign=true: no release key, so sign the (still release, R8, arm64) build with the SDK
+                    // debug keystore that AGP creates. Installable on a test device, never a distributable build.
+                    val debugKey = file("${System.getProperty("user.home")}/.android/debug.keystore")
+                    if (debugKey.exists()) {
+                        buildTypes.getByName("release").signingConfig =
+                            signingConfigs.create("releaseDevSign") {
+                                storeFile = debugKey
+                                this.storePassword = "android"
+                                this.keyAlias = "androiddebugkey"
+                                this.keyPassword = "android"
+                            }
+                    }
                 }
             }
         }

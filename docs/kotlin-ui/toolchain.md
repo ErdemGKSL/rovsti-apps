@@ -38,13 +38,24 @@ compileSdk must be 37 because Compose BOM 2026.09 libraries require it.
   `captureRoboImage("build/outputs/roborazzi/<name>.png")`; open the PNG with the Read tool.
 - Maven Central sometimes returns HTTP 429; retry (the check script does so) and keep `--max-workers=2`.
 
-## Release signing (E4.1)
+## Release signing (E4.1, E8.1)
 
-`rosty.android.app` (`AndroidAppConventionPlugin`) signs the `release` build type when all three environment variables are
-set: `ROSTY_KEYSTORE` (path of the `.jks`), `ANDROID_STORE_PASSWORD` and `ANDROID_KEY_PASSWORD`; the key alias is `rosty`
-(the names the GPUI apps' `gpuiforge.json` `signing` block used). When one is missing, `assembleRelease` still succeeds and
-produces an unsigned APK, which is what CI and the agent machine build. Passwords are never written to the repository.
-Version: `versionCode = 100 + ROSTY_BUILD_NUMBER` (env, default 0) in the app modules that ship.
+`rosty.android.app` (`AndroidAppConventionPlugin`) signs the `release` build type when `ROSTY_KEYSTORE` (path of the `.jks`),
+`ANDROID_STORE_PASSWORD` and `ANDROID_KEY_PASSWORD` are set; the key alias is `ROSTY_KEY_ALIAS` (default `rovsti`, the alias inside
+the existing key). When one is missing, `assembleRelease` still succeeds and produces an unsigned APK, which is what CI and the
+agent machine build. With `-Prosty.devSign=true` and no release key the same release build type (R8, arm64-v8a only) is signed
+with the SDK debug keystore (`~/.android/debug.keystore`), so agent APKs are installable on a test device; `check-apk.sh` still
+reports them as `UNSIGNED-FOR-RELEASE`. Passwords are never written to the repository.
+Version: `versionCode = 100 + ROSTY_BUILD_NUMBER` (env, default 0) in the four apps; `catalog` keeps `versionCode = 1` (a test
+harness, never installed over anything).
+
+`scripts/build-apks.sh [contacts phone messages stops]` builds the apps in one Gradle call
+(`:contacts:assembleRelease :phone:assemblePlainRelease :messages:assemblePlainRelease :stops:assembleRelease`;
+`ROSTY_FLAVOR=firebase` builds the firebase flavor of Phone and Messages) and copies the results to `$ROSTY_OUT_DIR`
+(default `~/Downloads`) as `rosty-<app>-release.apk`. When `scripts/signing.sh` can read the owner's signing env it exports the
+four variables above for Gradle; otherwise it builds anyway (`ROSTY_DEV_SIGN=1` adds `-Prosty.devSign=true`).
+`scripts/build-release.sh` is a wrapper of `build-apks.sh phone`. The old gpuiforge scripts live in `scripts/legacy/`
+(`build-gpui-apks.sh`, `check-gpui-apk.sh`) until E8.6.
 
 ## Check script
 
@@ -55,11 +66,17 @@ SKIP_RUST=1 scripts/kotlin-ui-check.sh     # Gradle only
 RECORD=1 scripts/kotlin-ui-check.sh        # re-record screenshots instead of verifying
 ```
 
+`scripts/check-apk.sh [--require-release] [apk ...]` (default: the catalog and the four release outputs; `check-catalog-apk.sh`
+delegates to it) checks per APK: application id (`dev.rosty.catalog|contacts|phone|messages|stops`), `versionCode >= 100`
+(catalog: 1), the signer (`SIGNED-RELEASE <sha256>`, or `UNSIGNED-FOR-RELEASE` for no signature or the debug certificate;
+`--require-release` fails on the latter), only `lib/arm64-v8a/` native libraries, and the eight JNI exports of
+`librosty_ffi.so`. The gate builds with `-Prosty.devSign=true` and runs it without `--require-release`.
+
 Order (fail fast, prints `FAILED: <step>` and the command): `cargo fmt --all --check`,
 `cargo test --profile checks -p rosty_core -p rosty_app_core -p rosty_geo -p rosty_tiles -p rosty_wa_proto -p rosty_wa_client -p rosty_android -p rosty_ffi`,
 `cargo check --release --target aarch64-linux-android -p rosty_android` (and `-p rosty_ffi`), then in `android/`:
 `spotlessCheck lintRelease testReleaseUnitTest :phone:testPlainReleaseUnitTest :phone:testFirebaseReleaseUnitTest :core-bridge:testRustBridge assembleRelease verifyRoborazziRelease :phone:verifyRoborazziPlainRelease`,
-then `scripts/check-catalog-apk.sh` (release APKs: arm64-v8a `librosty_ffi.so` with the eight JNI exports) and the orphan-golden check
+then `scripts/check-apk.sh` on the five release APKs (see below) and the orphan-golden check
 (only `spotlessCheck` while no Android module exists). GPUI crates are excluded.
 
 **Release builds only.** The checks never build debug Rust or debug APKs: a debug `librosty_ffi` is 90 MB per ABI and debug builds filled the disk,

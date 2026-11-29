@@ -47,7 +47,7 @@ if [[ -z "${SKIP_RUST:-}" ]]; then
   fi
   step "cargo check --release rosty_ffi aarch64-linux-android" \
     cargo check --release --target aarch64-linux-android -p rosty_ffi
-  # With Gradle the exports are checked on the packaged release APK libraries (check-catalog-apk.sh); Rust-only runs
+  # With Gradle the exports are checked on the packaged release APK libraries (check-apk.sh); Rust-only runs
   # check the release .so directly (builds it in release when missing).
   if [[ -n "${SKIP_GRADLE:-}" ]]; then
     step "ffi exports (nm -D)" bash scripts/check-ffi-exports.sh
@@ -64,10 +64,10 @@ if [[ -z "${SKIP_GRADLE:-}" ]]; then
     # :phone has no plain testReleaseUnitTest (flavors): :phone:testPlainReleaseUnitTest is named explicitly.
     # :messages has the same flavors: its tests, lint and shots are named the same way.
     step "gradle spotlessCheck lintRelease testReleaseUnitTest :phone:testPlainReleaseUnitTest :phone:testFirebaseReleaseUnitTest :messages:testPlainReleaseUnitTest :messages:testFirebaseReleaseUnitTest :messages:lintPlainRelease :core-bridge:testRustBridge assembleRelease $shot :phone:$phone_shot :messages:$phone_shot" \
-      gradle spotlessCheck lintRelease testReleaseUnitTest :phone:testPlainReleaseUnitTest :phone:testFirebaseReleaseUnitTest \
+      gradle -Prosty.devSign=true spotlessCheck lintRelease testReleaseUnitTest :phone:testPlainReleaseUnitTest :phone:testFirebaseReleaseUnitTest \
       :messages:testPlainReleaseUnitTest :messages:testFirebaseReleaseUnitTest :messages:lintPlainRelease \
       :core-bridge:testRustBridge assembleRelease "$shot" ":phone:$phone_shot" ":messages:$phone_shot"
-    step "release APKs have librosty_ffi.so (arm64-v8a) with the JNI exports" bash scripts/check-catalog-apk.sh
+    step "check-apk.sh on the five release APKs (id, versionCode, signer, arm64-v8a only, JNI exports)" bash scripts/check-apk.sh
   else
     step "gradle spotlessCheck (no Android modules yet)" gradle spotlessCheck
   fi

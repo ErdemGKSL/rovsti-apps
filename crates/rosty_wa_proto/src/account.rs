@@ -241,7 +241,10 @@ mod tests {
     #[test]
     fn profile_changes_are_tagged() {
         let name = ProfileChange::Name { name: "Ada".into() };
-        assert_eq!(serde_json::to_string(&name).unwrap(), r#"{"type":"name","name":"Ada"}"#);
+        assert_eq!(
+            serde_json::to_string(&name).unwrap(),
+            r#"{"type":"name","name":"Ada"}"#
+        );
         let remove: ProfileChange = serde_json::from_str(r#"{"type":"picture"}"#).unwrap();
         assert_eq!(remove, ProfileChange::Picture { jpeg_b64: None });
     }

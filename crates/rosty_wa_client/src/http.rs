@@ -8,11 +8,6 @@ use std::time::Duration;
 
 use rosty_wa_proto::api::routes;
 use rosty_wa_proto::{
-    AskHistory, BlockedContact, HistoryAsked, MediaReuploaded, PostStatus, PrivacyEntry,
-    PrivacySettings, ProfileChange, SearchHits, SearchQuery, SetBlocked, StatusPosted, StatusReply,
-    StatusViewer,
-};
-use rosty_wa_proto::{
     ApiError, CallStarted, CallSummary, ChatAction, ChatState, ChatSummary, ConnectKey,
     CreateGroup, CreateInstance, CreatedInstance, DeleteForMe, EditMessage, ErrorCode,
     ForwardMessage, GatewayUrl, GroupAction, GroupActionDone, GroupCreated, GroupInfo, GroupJoined,
@@ -23,6 +18,11 @@ use rosty_wa_proto::{
     RichChat, RichMessage, ScheduleText, ScheduledText, SendReaction, SendRich, SendText, Sent,
     SetMuted, SetPresence, StarMessage, StatusList, Subgroup, SubscribePresence,
     UnsubscribePresence, WaMessage, WaProfile, WaUser,
+};
+use rosty_wa_proto::{
+    AskHistory, BlockedContact, HistoryAsked, MediaReuploaded, PostStatus, PrivacyEntry,
+    PrivacySettings, ProfileChange, SearchHits, SearchQuery, SetBlocked, StatusPosted, StatusReply,
+    StatusViewer,
 };
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -916,7 +916,8 @@ impl Gateway {
     /// Deletes an update of mine for everyone (E6-WA R7).
     pub fn revoke_status(&self, id: &str) -> Result<(), ClientError> {
         let path = routes::fill(routes::STATUS_REVOKE, "id", id);
-        self.exec(Method::POST, &path, true, Payload::None).map(drop)
+        self.exec(Method::POST, &path, true, Payload::None)
+            .map(drop)
     }
 
     /// Replies to someone's update in their 1:1 chat, the update quoted (E6-WA R7).
@@ -952,7 +953,11 @@ impl Gateway {
 
     /// Has the sender's phone upload expired media again (E6-WA R7); waits for
     /// the phone (about 30 s at most).
-    pub fn reupload_media(&self, chat: &str, message_id: &str) -> Result<MediaReuploaded, ClientError> {
+    pub fn reupload_media(
+        &self,
+        chat: &str,
+        message_id: &str,
+    ) -> Result<MediaReuploaded, ClientError> {
         decode(self.exec(
             Method::POST,
             &reupload_path(chat, message_id),

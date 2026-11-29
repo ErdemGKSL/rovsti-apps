@@ -199,6 +199,7 @@ pub fn check_change(category: &str, value: &str) -> Result<(Category, Value), Pr
 pub struct Row {
     pub category: Category,
     /// The value WhatsApp reported; `None` when it reported none or a word this build does not know.
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub value: Option<Value>,
     /// What the row may be set to.
     pub choices: Vec<Value>,

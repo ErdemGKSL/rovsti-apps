@@ -228,6 +228,16 @@ object WaSyncContracts : ContractModels {
                 "wa_sync.group_read",
                 ok = listOf("unknown"),
             )
+            // E6-WA R7: search, the blocklist, settings, the older-history cursor.
+            op<dev.rosty.core.model.wa.WaSyncSearchRequest, dev.rosty.core.model.wa.WaSyncSearchPage>("wa_sync.search", ok = listOf("chat", "deleted"))
+            op<dev.rosty.core.model.wa.WaSyncIndexStepRequest, dev.rosty.core.model.wa.WaSyncIndexStep>("wa_sync.search_index_step")
+            op<dev.rosty.core.model.wa.WaSyncBlockedStoreRequest, dev.rosty.core.model.wa.WaSyncBlocked>("wa_sync.blocked_store")
+            op<dev.rosty.core.model.wa.WaSyncBlockedSetRequest, dev.rosty.core.model.wa.WaSyncBlocked>("wa_sync.blocked_set", ok = listOf("unblock"))
+            op<dev.rosty.core.model.wa.WaSyncBlockedReadRequest, dev.rosty.core.model.wa.WaSyncBlocked>("wa_sync.blocked_read")
+            op<dev.rosty.core.model.wa.WaSyncSettingGetRequest, dev.rosty.core.model.wa.WaSyncSetting>("wa_sync.setting_get", ok = listOf("none"))
+            op<dev.rosty.core.model.wa.WaSyncSettingSetRequest, dev.rosty.core.model.wa.WaSyncSetting>("wa_sync.setting_set", err = listOf("unknown"))
+            op<dev.rosty.core.model.wa.WaSyncHistoryReadRequest, dev.rosty.core.model.wa.WaSyncHistoryRead>("wa_sync.history_read")
+            op<dev.rosty.core.model.wa.WaSyncHistoryAskedRequest, dev.rosty.core.model.wa.WaSyncHistoryRead>("wa_sync.history_asked")
             op<WaSyncMarkPlayedRequest, WaSyncPlayed>(
                 "wa_sync.mark_played",
                 ok = listOf("again"),

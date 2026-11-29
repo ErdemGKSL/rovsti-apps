@@ -217,6 +217,42 @@ interface WaSyncOps {
         req: dev.rosty.core.model.wa.WaSyncGroupReadRequest,
     ): Outcome<dev.rosty.core.model.wa.WaSyncGroupPage>
 
+    /** Search inside chats, newest first (E6-WA R7). */
+    suspend fun search(req: dev.rosty.core.model.wa.WaSyncSearchRequest): Outcome<dev.rosty.core.model.wa.WaSyncSearchPage> =
+        Outcome.Err(dev.rosty.core.RustError.Unsupported("wa_sync.search"))
+
+    /** Indexes a batch of rows stored before the index existed (E6-WA R7). */
+    suspend fun searchIndexStep(req: dev.rosty.core.model.wa.WaSyncIndexStepRequest): Outcome<dev.rosty.core.model.wa.WaSyncIndexStep> =
+        Outcome.Err(dev.rosty.core.RustError.Unsupported("wa_sync.search_index_step"))
+
+    /** Keeps the blocklist the gateway answered (E6-WA R7). */
+    suspend fun blockedStore(req: dev.rosty.core.model.wa.WaSyncBlockedStoreRequest): Outcome<dev.rosty.core.model.wa.WaSyncBlocked> =
+        Outcome.Err(dev.rosty.core.RustError.Unsupported("wa_sync.blocked_store"))
+
+    /** One person blocked or unblocked (E6-WA R7). */
+    suspend fun blockedSet(req: dev.rosty.core.model.wa.WaSyncBlockedSetRequest): Outcome<dev.rosty.core.model.wa.WaSyncBlocked> =
+        Outcome.Err(dev.rosty.core.RustError.Unsupported("wa_sync.blocked_set"))
+
+    /** The blocklist as last stored (E6-WA R7). */
+    suspend fun blockedRead(req: dev.rosty.core.model.wa.WaSyncBlockedReadRequest): Outcome<dev.rosty.core.model.wa.WaSyncBlocked> =
+        Outcome.Err(dev.rosty.core.RustError.Unsupported("wa_sync.blocked_read"))
+
+    /** A small account value (E6-WA R7). */
+    suspend fun settingGet(req: dev.rosty.core.model.wa.WaSyncSettingGetRequest): Outcome<dev.rosty.core.model.wa.WaSyncSetting> =
+        Outcome.Err(dev.rosty.core.RustError.Unsupported("wa_sync.setting_get"))
+
+    /** Keeps or forgets a small account value (E6-WA R7). */
+    suspend fun settingSet(req: dev.rosty.core.model.wa.WaSyncSettingSetRequest): Outcome<dev.rosty.core.model.wa.WaSyncSetting> =
+        Outcome.Err(dev.rosty.core.RustError.Unsupported("wa_sync.setting_set"))
+
+    /** What a chat knows about its older history (E6-WA R7). */
+    suspend fun historyRead(req: dev.rosty.core.model.wa.WaSyncHistoryReadRequest): Outcome<dev.rosty.core.model.wa.WaSyncHistoryRead> =
+        Outcome.Err(dev.rosty.core.RustError.Unsupported("wa_sync.history_read"))
+
+    /** My phone was asked for older messages of a chat (E6-WA R7). */
+    suspend fun historyAsked(req: dev.rosty.core.model.wa.WaSyncHistoryAskedRequest): Outcome<dev.rosty.core.model.wa.WaSyncHistoryRead> =
+        Outcome.Err(dev.rosty.core.RustError.Unsupported("wa_sync.history_asked"))
+
     /** Takes in the gateway's epoch, account epoch, own ids and history progress. */
     suspend fun noteStatus(req: WaSyncNoteStatusRequest): Outcome<WaSyncStatusNoted>
 
@@ -289,6 +325,15 @@ interface WaSyncOps {
                 "wa_sync.expire",
                 "wa_sync.group_store",
                 "wa_sync.group_read",
+                "wa_sync.search",
+                "wa_sync.search_index_step",
+                "wa_sync.blocked_store",
+                "wa_sync.blocked_set",
+                "wa_sync.blocked_read",
+                "wa_sync.setting_get",
+                "wa_sync.setting_set",
+                "wa_sync.history_read",
+                "wa_sync.history_asked",
                 "wa_sync.mark_played",
                 "wa_sync.note_status",
                 "wa_sync.account_changed",
@@ -453,6 +498,24 @@ class NativeWaSyncOps(
             dev.rosty.core.model.wa.WaSyncGroupPage
                 .serializer(),
         )
+
+    override suspend fun search(req: dev.rosty.core.model.wa.WaSyncSearchRequest) = core.call("wa_sync.search", req, dev.rosty.core.model.wa.WaSyncSearchRequest.serializer(), dev.rosty.core.model.wa.WaSyncSearchPage.serializer())
+
+    override suspend fun searchIndexStep(req: dev.rosty.core.model.wa.WaSyncIndexStepRequest) = core.call("wa_sync.search_index_step", req, dev.rosty.core.model.wa.WaSyncIndexStepRequest.serializer(), dev.rosty.core.model.wa.WaSyncIndexStep.serializer())
+
+    override suspend fun blockedStore(req: dev.rosty.core.model.wa.WaSyncBlockedStoreRequest) = core.call("wa_sync.blocked_store", req, dev.rosty.core.model.wa.WaSyncBlockedStoreRequest.serializer(), dev.rosty.core.model.wa.WaSyncBlocked.serializer())
+
+    override suspend fun blockedSet(req: dev.rosty.core.model.wa.WaSyncBlockedSetRequest) = core.call("wa_sync.blocked_set", req, dev.rosty.core.model.wa.WaSyncBlockedSetRequest.serializer(), dev.rosty.core.model.wa.WaSyncBlocked.serializer())
+
+    override suspend fun blockedRead(req: dev.rosty.core.model.wa.WaSyncBlockedReadRequest) = core.call("wa_sync.blocked_read", req, dev.rosty.core.model.wa.WaSyncBlockedReadRequest.serializer(), dev.rosty.core.model.wa.WaSyncBlocked.serializer())
+
+    override suspend fun settingGet(req: dev.rosty.core.model.wa.WaSyncSettingGetRequest) = core.call("wa_sync.setting_get", req, dev.rosty.core.model.wa.WaSyncSettingGetRequest.serializer(), dev.rosty.core.model.wa.WaSyncSetting.serializer())
+
+    override suspend fun settingSet(req: dev.rosty.core.model.wa.WaSyncSettingSetRequest) = core.call("wa_sync.setting_set", req, dev.rosty.core.model.wa.WaSyncSettingSetRequest.serializer(), dev.rosty.core.model.wa.WaSyncSetting.serializer())
+
+    override suspend fun historyRead(req: dev.rosty.core.model.wa.WaSyncHistoryReadRequest) = core.call("wa_sync.history_read", req, dev.rosty.core.model.wa.WaSyncHistoryReadRequest.serializer(), dev.rosty.core.model.wa.WaSyncHistoryRead.serializer())
+
+    override suspend fun historyAsked(req: dev.rosty.core.model.wa.WaSyncHistoryAskedRequest) = core.call("wa_sync.history_asked", req, dev.rosty.core.model.wa.WaSyncHistoryAskedRequest.serializer(), dev.rosty.core.model.wa.WaSyncHistoryRead.serializer())
 
     override suspend fun noteStatus(req: WaSyncNoteStatusRequest) =
         core.call("wa_sync.note_status", req, WaSyncNoteStatusRequest.serializer(), WaSyncStatusNoted.serializer())

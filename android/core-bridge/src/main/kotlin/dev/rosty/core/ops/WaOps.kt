@@ -568,6 +568,93 @@ interface WaOps {
         req: dev.rosty.core.model.wa.GroupCanRequest,
     ): Outcome<dev.rosty.core.model.wa.GroupCanAnswer> = unsupported("wa.group_can")
 
+    /** Posts an update of mine to its audience (E6-WA R7). */
+    suspend fun statusPost(
+        handle: Long,
+        req: dev.rosty.core.model.wa.PostStatus,
+    ): Outcome<dev.rosty.core.model.wa.StatusPosted> = unsupported("wa.status_post")
+
+    /** Who viewed an update of mine (E6-WA R7). */
+    suspend fun statusViewers(
+        handle: Long,
+        id: String,
+    ): Outcome<dev.rosty.core.model.wa.StatusViewersAnswer> = unsupported("wa.status_viewers")
+
+    /** Deletes an update of mine for everyone (E6-WA R7). */
+    suspend fun statusRevoke(
+        handle: Long,
+        id: String,
+    ): Outcome<Empty> = unsupported("wa.status_revoke")
+
+    /** Replies to an update in its author's chat (E6-WA R7). */
+    suspend fun statusReply(
+        handle: Long,
+        req: dev.rosty.core.model.wa.StatusReply,
+    ): Outcome<dev.rosty.core.model.wa.Sent> = unsupported("wa.status_reply")
+
+    /** The blocklist as WhatsApp lists it now (E6-WA R7). */
+    suspend fun blocklist(
+        handle: Long,
+    ): Outcome<dev.rosty.core.model.wa.BlocklistAnswer> = unsupported("wa.blocklist")
+
+    /** Blocks or unblocks a person; a conflict when WhatsApp refuses (E6-WA R7). */
+    suspend fun block(
+        handle: Long,
+        req: dev.rosty.core.model.wa.SetBlocked,
+    ): Outcome<Empty> = unsupported("wa.block")
+
+    /** My privacy settings in WhatsApp's words (E6-WA R7). */
+    suspend fun privacy(
+        handle: Long,
+    ): Outcome<dev.rosty.core.model.wa.PrivacySettings> = unsupported("wa.privacy")
+
+    /** Changes one privacy setting (E6-WA R7). */
+    suspend fun privacySet(
+        handle: Long,
+        req: dev.rosty.core.model.wa.PrivacyEntry,
+    ): Outcome<Empty> = unsupported("wa.privacy_set")
+
+    /** Changes my name, about or picture (E6-WA R7). */
+    suspend fun profileSet(
+        handle: Long,
+        req: dev.rosty.core.model.wa.ProfileChange,
+    ): Outcome<Empty> = unsupported("wa.profile_set")
+
+    /** Has the sender's phone upload expired media again (E6-WA R7). */
+    suspend fun mediaReupload(
+        handle: Long,
+        chat: String,
+        messageId: String,
+    ): Outcome<dev.rosty.core.model.wa.MediaReuploaded> = unsupported("wa.media_reupload")
+
+    /** Asks my phone for older messages of a chat (E6-WA R7). */
+    suspend fun historyAsk(
+        handle: Long,
+        jid: String,
+        count: Int,
+    ): Outcome<dev.rosty.core.model.wa.HistoryAsked> = unsupported("wa.history_ask")
+
+    /** Searches the gateway's store (E6-WA R7). */
+    suspend fun searchGateway(
+        handle: Long,
+        req: dev.rosty.core.model.wa.GatewaySearchBody,
+    ): Outcome<dev.rosty.core.model.wa.GatewayHits> = unsupported("wa.search_gateway")
+
+    /** The privacy page from what WhatsApp reported (E6-WA R7). */
+    suspend fun privacyPage(req: dev.rosty.core.model.wa.PrivacyPageRequest): Outcome<dev.rosty.core.model.wa.PrivacyPage> = unsupported("wa.privacy_page")
+
+    /** Which updates the feed shows: live, not by someone I blocked (E6-WA R7). */
+    suspend fun statusVisible(req: dev.rosty.core.model.wa.StatusVisibleRequest): Outcome<dev.rosty.core.model.wa.StatusVisibleAnswer> = unsupported("wa.status_visible")
+
+    /** One step of the older-history cursor (E6-WA R7). */
+    suspend fun historyStep(req: dev.rosty.core.model.wa.HistoryStepRequest): Outcome<dev.rosty.core.model.wa.HistoryStepAnswer> = unsupported("wa.history_step")
+
+    /** One step of the expired-media machine (E6-WA R7). */
+    suspend fun mediaRetryStep(req: dev.rosty.core.model.wa.MediaRetryStepRequest): Outcome<dev.rosty.core.model.wa.MediaRetryStepAnswer> = unsupported("wa.media_retry_step")
+
+    /** The status audience cleaned, or why it cannot be posted to (E6-WA R7). */
+    suspend fun audienceCheck(req: dev.rosty.core.model.wa.AudienceCheckRequest): Outcome<dev.rosty.core.model.wa.AudienceCheckAnswer> = unsupported("wa.audience_check")
+
     companion object {
         /** The Rust op behind each method. */
         val ops: List<String> =
@@ -661,6 +748,23 @@ interface WaOps {
                 "wa.invite_find",
                 "wa.group_results",
                 "wa.group_can",
+                "wa.status_post",
+                "wa.status_viewers",
+                "wa.status_revoke",
+                "wa.status_reply",
+                "wa.blocklist",
+                "wa.block",
+                "wa.privacy",
+                "wa.privacy_set",
+                "wa.profile_set",
+                "wa.media_reupload",
+                "wa.history_ask",
+                "wa.search_gateway",
+                "wa.privacy_page",
+                "wa.status_visible",
+                "wa.history_step",
+                "wa.media_retry_step",
+                "wa.audience_check",
             )
     }
 }
@@ -1201,6 +1305,81 @@ class NativeWaOps(
             dev.rosty.core.model.wa.GroupCanAnswer
                 .serializer(),
         )
+
+    override suspend fun statusPost(
+        handle: Long,
+        req: dev.rosty.core.model.wa.PostStatus,
+    ) = gateway("wa.status_post", handle, req, dev.rosty.core.model.wa.PostStatus.serializer(), dev.rosty.core.model.wa.StatusPosted.serializer())
+
+    override suspend fun statusViewers(
+        handle: Long,
+        id: String,
+    ) = gateway("wa.status_viewers", handle, dev.rosty.core.model.wa.IdBody(id), dev.rosty.core.model.wa.IdBody.serializer(), dev.rosty.core.model.wa.StatusViewersAnswer.serializer())
+
+    override suspend fun statusRevoke(
+        handle: Long,
+        id: String,
+    ) = gateway("wa.status_revoke", handle, dev.rosty.core.model.wa.IdBody(id), dev.rosty.core.model.wa.IdBody.serializer(), Empty.serializer())
+
+    override suspend fun statusReply(
+        handle: Long,
+        req: dev.rosty.core.model.wa.StatusReply,
+    ) = gateway("wa.status_reply", handle, req, dev.rosty.core.model.wa.StatusReply.serializer(), dev.rosty.core.model.wa.Sent.serializer())
+
+    override suspend fun blocklist(
+        handle: Long,
+    ) = gateway("wa.blocklist", handle, Empty, Empty.serializer(), dev.rosty.core.model.wa.BlocklistAnswer.serializer())
+
+    override suspend fun block(
+        handle: Long,
+        req: dev.rosty.core.model.wa.SetBlocked,
+    ) = gateway("wa.block", handle, req, dev.rosty.core.model.wa.SetBlocked.serializer(), Empty.serializer())
+
+    override suspend fun privacy(
+        handle: Long,
+    ) = gateway("wa.privacy", handle, Empty, Empty.serializer(), dev.rosty.core.model.wa.PrivacySettings.serializer())
+
+    override suspend fun privacySet(
+        handle: Long,
+        req: dev.rosty.core.model.wa.PrivacyEntry,
+    ) = gateway("wa.privacy_set", handle, req, dev.rosty.core.model.wa.PrivacyEntry.serializer(), Empty.serializer())
+
+    override suspend fun profileSet(
+        handle: Long,
+        req: dev.rosty.core.model.wa.ProfileChange,
+    ) = gateway("wa.profile_set", handle, req, dev.rosty.core.model.wa.ProfileChange.serializer(), Empty.serializer())
+
+    override suspend fun mediaReupload(
+        handle: Long,
+        chat: String,
+        messageId: String,
+    ) = gateway("wa.media_reupload", handle, dev.rosty.core.model.wa.ReuploadBody(chat, messageId), dev.rosty.core.model.wa.ReuploadBody.serializer(), dev.rosty.core.model.wa.MediaReuploaded.serializer())
+
+    override suspend fun historyAsk(
+        handle: Long,
+        jid: String,
+        count: Int,
+    ) = gateway("wa.history_ask", handle, dev.rosty.core.model.wa.HistoryAskBody(jid, count), dev.rosty.core.model.wa.HistoryAskBody.serializer(), dev.rosty.core.model.wa.HistoryAsked.serializer())
+
+    override suspend fun searchGateway(
+        handle: Long,
+        req: dev.rosty.core.model.wa.GatewaySearchBody,
+    ) = gateway("wa.search_gateway", handle, req, dev.rosty.core.model.wa.GatewaySearchBody.serializer(), dev.rosty.core.model.wa.GatewayHits.serializer())
+
+    override suspend fun privacyPage(req: dev.rosty.core.model.wa.PrivacyPageRequest) =
+        core.call("wa.privacy_page", req, dev.rosty.core.model.wa.PrivacyPageRequest.serializer(), dev.rosty.core.model.wa.PrivacyPage.serializer())
+
+    override suspend fun statusVisible(req: dev.rosty.core.model.wa.StatusVisibleRequest) =
+        core.call("wa.status_visible", req, dev.rosty.core.model.wa.StatusVisibleRequest.serializer(), dev.rosty.core.model.wa.StatusVisibleAnswer.serializer())
+
+    override suspend fun historyStep(req: dev.rosty.core.model.wa.HistoryStepRequest) =
+        core.call("wa.history_step", req, dev.rosty.core.model.wa.HistoryStepRequest.serializer(), dev.rosty.core.model.wa.HistoryStepAnswer.serializer())
+
+    override suspend fun mediaRetryStep(req: dev.rosty.core.model.wa.MediaRetryStepRequest) =
+        core.call("wa.media_retry_step", req, dev.rosty.core.model.wa.MediaRetryStepRequest.serializer(), dev.rosty.core.model.wa.MediaRetryStepAnswer.serializer())
+
+    override suspend fun audienceCheck(req: dev.rosty.core.model.wa.AudienceCheckRequest) =
+        core.call("wa.audience_check", req, dev.rosty.core.model.wa.AudienceCheckRequest.serializer(), dev.rosty.core.model.wa.AudienceCheckAnswer.serializer())
 }
 
 /**

@@ -1,1 +1,1 @@
-{"event":{"type":"download_failed","expired":true,"now_ms":1000}}
+{"retry":{"phase":"idle","asks":0},"event":{"type":"download_failed","expired":true,"now_ms":1000}}

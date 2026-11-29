@@ -1869,6 +1869,103 @@ class FakeWaSyncOps(
 
     override suspend fun parseId(req: WaIdParseRequest): Outcome<WaIdParsed?> = ok(parsed(req.id))
 
+    // ---- E6-WA R7: search, the blocklist, settings and the older-history cursor (a simple stand-in of the store)
+
+    /** The blocklist kept by [blockedStore] and [blockedSet]. */
+    val blocked = mutableListOf<dev.rosty.core.model.wa.BlockedContact>()
+
+    /** The account values kept by [settingSet]. */
+    val settings = mutableMapOf<String, String>()
+
+    /** The older-history state per chat. */
+    val historyCursors = mutableMapOf<String, dev.rosty.core.model.wa.WaSyncHistoryRead>()
+
+    /** Folds like the Rust search (case, Turkish letters, common accents) for the stand-in. */
+    private fun fold(text: String): String =
+        text
+            .replace('İ', 'i')
+            .replace('I', 'i')
+            .lowercase()
+            .replace('ı', 'i')
+            .replace('ş', 's')
+            .replace('ğ', 'g')
+            .replace('ü', 'u')
+            .replace('ö', 'o')
+            .replace('ç', 'c')
+
+    override suspend fun search(req: dev.rosty.core.model.wa.WaSyncSearchRequest) =
+        synchronized(lock) {
+            val terms = fold(req.query).split(' ').filter { it.isNotBlank() }
+            val hits =
+                messages
+                    .filterKeys { req.chat == null || it == req.chat }
+                    .values
+                    .flatten()
+                    .filter { m ->
+                        !m.deleted && m.text != null && terms.isNotEmpty() && terms.all { fold(m.text!!).contains(it) }
+                    }.filter { m -> req.before == null || m.timestampMs < req.before!!.ts }
+                    .sortedByDescending { it.timestampMs }
+            val page = hits.take(req.limit)
+            ok(
+                dev.rosty.core.model.wa.WaSyncSearchPage(
+                    HANDLE,
+                    page.map { m ->
+                        val text = m.text.orEmpty()
+                        val at = fold(text).indexOf(terms.first())
+                        dev.rosty.core.model.wa.StoreSearchHit(
+                            m.chat,
+                            m.id,
+                            m.timestampMs,
+                            m.fromMe,
+                            m.sender,
+                            m.senderName,
+                            dev.rosty.core.model.wa.Snippet(text, if (at >= 0) listOf(listOf(at, at + terms.first().length)) else emptyList()),
+                        )
+                    },
+                    more = hits.size > page.size,
+                ),
+            )
+        }
+
+    override suspend fun searchIndexStep(req: dev.rosty.core.model.wa.WaSyncIndexStepRequest) = ok(dev.rosty.core.model.wa.WaSyncIndexStep(HANDLE, 0, true))
+
+    override suspend fun blockedStore(req: dev.rosty.core.model.wa.WaSyncBlockedStoreRequest) =
+        synchronized(lock) {
+            blocked.clear()
+            blocked += req.blocked
+            ok(dev.rosty.core.model.wa.WaSyncBlocked(HANDLE, blocked.toList()))
+        }
+
+    override suspend fun blockedSet(req: dev.rosty.core.model.wa.WaSyncBlockedSetRequest) =
+        synchronized(lock) {
+            blocked.removeAll { it.jid == req.jid || it.jidAlt == req.jid || (req.alt != null && it.jid == req.alt) }
+            if (req.block) blocked.add(0, dev.rosty.core.model.wa.BlockedContact(req.jid, req.alt, req.nowMs))
+            ok(dev.rosty.core.model.wa.WaSyncBlocked(HANDLE, blocked.toList()))
+        }
+
+    override suspend fun blockedRead(req: dev.rosty.core.model.wa.WaSyncBlockedReadRequest) =
+        synchronized(lock) { ok(dev.rosty.core.model.wa.WaSyncBlocked(HANDLE, blocked.toList())) }
+
+    override suspend fun settingGet(req: dev.rosty.core.model.wa.WaSyncSettingGetRequest) =
+        synchronized(lock) { ok(dev.rosty.core.model.wa.WaSyncSetting(HANDLE, req.key, settings[req.key])) }
+
+    override suspend fun settingSet(req: dev.rosty.core.model.wa.WaSyncSettingSetRequest) =
+        synchronized(lock) {
+            val value = req.value
+            if (value == null) settings.remove(req.key) else settings[req.key] = value
+            ok(dev.rosty.core.model.wa.WaSyncSetting(HANDLE, req.key, settings[req.key]))
+        }
+
+    override suspend fun historyRead(req: dev.rosty.core.model.wa.WaSyncHistoryReadRequest) =
+        synchronized(lock) { ok(historyCursors[req.chat] ?: dev.rosty.core.model.wa.WaSyncHistoryRead(HANDLE)) }
+
+    override suspend fun historyAsked(req: dev.rosty.core.model.wa.WaSyncHistoryAskedRequest) =
+        synchronized(lock) {
+            val next = (historyCursors[req.chat] ?: dev.rosty.core.model.wa.WaSyncHistoryRead(HANDLE)).copy(askMs = req.nowMs)
+            historyCursors[req.chat] = next
+            ok(next)
+        }
+
     companion object {
         /** The handle every answer carries. */
         const val HANDLE = 1L
@@ -1877,7 +1974,7 @@ class FakeWaSyncOps(
         const val PAGE = 50
 
         /** The schema version the real store writes. */
-        const val SCHEMA_VERSION = 6
+        const val SCHEMA_VERSION = 9
 
         // The constants of `rosty_app_core::wa_sync::media`.
         const val DEFAULT_CAP_BYTES = 512L * 1024 * 1024

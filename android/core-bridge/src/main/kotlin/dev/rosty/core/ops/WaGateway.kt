@@ -235,6 +235,48 @@ class WaGateway internal constructor(
     /** Marks status updates seen. */
     suspend fun markStatusViewed(ids: List<String>): Outcome<Empty> = guarded { ops.markStatusViewed(id, ids) }
 
+    /** Posts an update of mine to its audience (E6-WA R7). */
+    suspend fun postStatus(req: dev.rosty.core.model.wa.PostStatus): Outcome<dev.rosty.core.model.wa.StatusPosted> = guarded { ops.statusPost(id, req) }
+
+    /** Who viewed an update of mine, newest first (E6-WA R7). */
+    suspend fun statusViewers(statusId: String): Outcome<List<dev.rosty.core.model.wa.StatusViewer>> =
+        guarded { ops.statusViewers(id, statusId).map { it.viewers } }
+
+    /** Deletes an update of mine for everyone (E6-WA R7). */
+    suspend fun revokeStatus(statusId: String): Outcome<Empty> = guarded { ops.statusRevoke(id, statusId) }
+
+    /** Replies to someone's update in their chat, quoted (E6-WA R7). */
+    suspend fun replyStatus(statusId: String, text: String): Outcome<dev.rosty.core.model.wa.Sent> =
+        guarded { ops.statusReply(id, dev.rosty.core.model.wa.StatusReply(statusId, text)) }
+
+    /** The blocklist as WhatsApp lists it now (E6-WA R7). */
+    suspend fun blocklist(): Outcome<List<dev.rosty.core.model.wa.BlockedContact>> = guarded { ops.blocklist(id).map { it.blocked } }
+
+    /** Blocks or unblocks [jid] (E6-WA R7). */
+    suspend fun setBlocked(jid: String, block: Boolean): Outcome<Empty> =
+        guarded { ops.block(id, dev.rosty.core.model.wa.SetBlocked(jid, block)) }
+
+    /** My privacy settings (E6-WA R7). */
+    suspend fun privacy(): Outcome<List<dev.rosty.core.model.wa.PrivacyEntry>> = guarded { ops.privacy(id).map { it.settings } }
+
+    /** Changes one privacy setting (E6-WA R7). */
+    suspend fun setPrivacy(category: String, value: String): Outcome<Empty> =
+        guarded { ops.privacySet(id, dev.rosty.core.model.wa.PrivacyEntry(category, value)) }
+
+    /** Changes my name, about or picture (E6-WA R7). */
+    suspend fun setProfile(change: dev.rosty.core.model.wa.ProfileChange): Outcome<Empty> = guarded { ops.profileSet(id, change) }
+
+    /** Has the sender's phone upload expired media again; waits up to about 30 s (E6-WA R7). */
+    suspend fun reuploadMedia(chat: String, messageId: String): Outcome<dev.rosty.core.model.wa.MediaReuploaded> =
+        guarded { ops.mediaReupload(id, chat, messageId) }
+
+    /** Asks my phone for older messages of [chat] (E6-WA R7). */
+    suspend fun askHistory(chat: String, count: Int = 50): Outcome<dev.rosty.core.model.wa.HistoryAsked> =
+        guarded { ops.historyAsk(id, chat, count) }
+
+    /** Searches the gateway's store (E6-WA R7). */
+    suspend fun searchGateway(req: dev.rosty.core.model.wa.GatewaySearchBody): Outcome<dev.rosty.core.model.wa.GatewayHits> = guarded { ops.searchGateway(id, req) }
+
     /** Edits a message I sent (within 15 minutes). */
     suspend fun editMessage(req: EditMessage): Outcome<Empty> = guarded { ops.editMessage(id, req) }
 

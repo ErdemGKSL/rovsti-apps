@@ -1,1 +1,1 @@
-{"cursor":{"store_done":true,"gateway_done":true,"asked_ms":1000},"event":{"type":"answered","older":0}}
+{"cursor":{"store_done":true,"gateway_done":true,"phone_start":false,"asked_ms":1000,"silent":false},"event":{"type":"answered","older":0},"loading":false}

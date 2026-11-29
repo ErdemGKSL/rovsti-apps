@@ -39,7 +39,7 @@ pub(super) const OPS: &[OpSpec] = &[
             ),
             named(
                 "nobody",
-                json!({"kind": "text", "text": "x", "audience": {"mode": "contacts"}})
+                json!({"kind": "text", "text": "x", "audience": {"mode": "contacts", "jids": []}})
             ),
         ]
     ),
@@ -287,7 +287,7 @@ fn privacy_page_cases() -> Vec<Case> {
             {"category": "last", "value": "none"}, {"category": "online", "value": "match_last_seen"},
             {"category": "profile", "value": "contact_blacklist"}, {"category": "status", "value": "contacts"},
             {"category": "groupadd", "value": "all"}, {"category": "readreceipts", "value": "none"}]})),
-        Case::named("empty", json!({})),
+        Case::named("empty", json!({"settings": []})),
     ]
 }
 
@@ -387,17 +387,19 @@ fn history_step(req: HistoryStepReq) -> Result<HistoryStepAns, FfiError> {
 
 fn history_step_cases() -> Vec<Case> {
     vec![
-        Case::new(json!({"cursor": {"store_done": true, "gateway_done": true},
-            "event": {"type": "asked", "now_ms": 1000}})),
+        Case::new(
+            json!({"cursor": {"store_done": true, "gateway_done": true, "phone_start": false,
+            "silent": false}, "event": {"type": "asked", "now_ms": 1000}, "loading": false}),
+        ),
         Case::named(
             "silent",
-            json!({"cursor": {"store_done": true, "gateway_done": true, "asked_ms": 1000},
-            "event": {"type": "tick", "now_ms": 31000}}),
+            json!({"cursor": {"store_done": true, "gateway_done": true, "phone_start": false,
+            "asked_ms": 1000, "silent": false}, "event": {"type": "tick", "now_ms": 31000}, "loading": false}),
         ),
         Case::named(
             "start",
-            json!({"cursor": {"store_done": true, "gateway_done": true, "asked_ms": 1000},
-            "event": {"type": "answered", "older": 0}}),
+            json!({"cursor": {"store_done": true, "gateway_done": true, "phone_start": false,
+            "asked_ms": 1000, "silent": false}, "event": {"type": "answered", "older": 0}, "loading": false}),
         ),
     ]
 }
@@ -431,7 +433,8 @@ fn media_retry_step(req: RetryStepReq) -> Result<RetryStepAns, FfiError> {
 
 fn retry_step_cases() -> Vec<Case> {
     vec![
-        Case::new(json!({"event": {"type": "download_failed", "expired": true, "now_ms": 1000}})),
+        Case::new(json!({"retry": {"phase": "idle", "asks": 0},
+            "event": {"type": "download_failed", "expired": true, "now_ms": 1000}})),
         Case::named(
             "timeout",
             json!({"retry": {"phase": "asking", "since_ms": 1000, "asks": 1},

@@ -1400,6 +1400,7 @@ drives the redraw. Not harness-caused (the first composition was always fine and
 | X.2b | Glass optics of the animated card (owner's "light bending as the GIFs' signature": lens sweep, rim glint, refraction following the squash) and one-shot GIF playback in the Card Studio preview; bigger preview (R18-F1) | round 18 | done (round 18 step 6, 2026-11-17; Evidence in the X.2b section) |
 | X.3 | Readable text on accent and photo backgrounds (owner, 2026-11-17: "white text on a light background is unreadable") | round 19 (`plans/round-19.md`) | done (round 19). Next planner: E8 R1 |
 | X.4 | Open owner follow-ups (share sheet leftovers, glass "Delete" contrast, owner decisions on short codes and "Ara") | round 20 (`plans/round-20.md`) | **done (round 20)**; evidence under X.4 below. Next planner: E8 R1 |
+| X.5 | Turkish words from Rust on the contact card ("On WhatsApp", "Turkey", "Work") and the cut "Open in Android Contacts" row at fs2, seen in the X.4 shots | round 21 step 1 (`plans/round-21.md`) | in-progress |
 
 ### X.1 WhatsApp photo fallback avatar
 - **X.1a (round 15, step 5) done:** `rosty_app_core::people` (`people.json`, ops `people.upsert|lookup|plan|snapshot`, fixtures
@@ -1949,7 +1950,10 @@ thread: `_bmad-output/kotlin-ui/plans/e6-status.md`.
 | WA-R1 | Identity (LID, phone JID, one person) | `plans/e6wa-r1.md` | done (2026-11-15) |
 | WA-R2 | Media limits, full history, account change, connect key sharing, Phone identity | `plans/e6wa-r2.md` | done (2026-11-15) |
 | WA-R3 | Media: viewer, video, GIF, stickers, view-once, save and share, several files, voice notes | `plans/e6wa-r3.md` | done (2026-11-16) |
-| WA-R4 to WA-R7 | Message actions, rich content and presence, groups, account and history | not planned yet | |
+| WA-R4 | Message actions | `plans/e6wa-r4.md` | done (merged `666d4e63`, `b925613c`; verified round 21) |
+| WA-R5 | Rich content and presence | `plans/e6wa-r5.md` | done (merged `3f236015`; verified round 21) |
+| WA-R6 | Groups | `plans/e6wa-r6.md` | done (merged `862eb988`; verified round 21) |
+| WA-R7 | Account and history | `plans/e6wa-r7.md` | done (merged `ed38828b`; verified round 21) |
 
 ## E7. Stops (`:stops`)
 
@@ -2091,16 +2095,18 @@ buttons ride the sheet by translation only; camera padding follows the settled s
 
 ## E8. Release, profiles, docs, retiring GPUI from the default build
 
+Round 1 plan: `_bmad-output/kotlin-ui/plans/round-21.md` (base `53832390`).
+
 | Story | Title | Round | Status |
 |---|---|---|---|
-| E8.1 | Release build types, signing from env, versionCode scheme, ABI policy | R1 | todo |
-| E8.2 | R8 and resource shrinking with minimal keep rules | R1 | todo |
-| E8.3 | Baseline profiles and the Macrobenchmark module | R1 | todo |
-| E8.4 | In-place upgrade: migration tests for all apps, data and role checklist | R1 | todo |
-| E8.5 | Docs: architecture, android.md, CLAUDE.md rules, screenshots, notices audit | R1 | todo |
-| E8.7 | Owner device acceptance checklist (runs before removal) | R1 | todo |
-| E8.6 | Remove the GPUI apps and crates from the default build (only after E8.7 signed off) | R1 | todo |
-| E8.8 | targetSdk 37 review | R1 | todo |
+| E8.1 | Release build types, signing from env, versionCode scheme, ABI policy | R1 | in-progress (round 21 step 2; build types, signing env, versionCode, arm64 already in place; scripts still GPUI) |
+| E8.2 | R8 and resource shrinking with minimal keep rules | R1 | in-progress (round 21 step 3; R8 on since `a2ebf0c`, mapping check and scripted dexdump missing) |
+| E8.3 | Baseline profiles and the Macrobenchmark module | R1 | in-progress (round 21 step 4) |
+| E8.4 | In-place upgrade: migration tests for all apps, data and role checklist | R1 | in-progress (round 21 step 5; per-app `*MigrationTest` exist, `upgrade.md` missing) |
+| E8.5 | Docs: architecture, android.md, CLAUDE.md rules, screenshots, notices audit | R1 | in-progress (round 21 step 7) |
+| E8.7 | Owner device acceptance checklist (runs before removal) | R1 | in-progress (round 21 step 8 writes the checklist; then waits for the owner's sign-off) |
+| E8.6 | Remove the GPUI apps and crates from the default build (only after E8.7 signed off) | R1 | todo (blocked on E8.7 owner sign-off) |
+| E8.8 | targetSdk 37 review | R1 | in-progress (round 21 step 6) |
 
 ### E8.1 Release builds
 - AC1 `assembleRelease` for the four apps with the release keystore from env (`scripts/signing.sh` style; when `ANDROID_STORE_PASSWORD` or the keystore file is absent, as on the agent machine where `gpuiforge.json` points at `/home/erdem/...`, `assembleRelease` signs with the debug key and `check-apk.sh` prints `UNSIGNED-FOR-RELEASE`); versionCode

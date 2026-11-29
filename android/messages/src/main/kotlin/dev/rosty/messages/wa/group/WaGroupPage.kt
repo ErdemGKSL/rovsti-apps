@@ -548,7 +548,7 @@ fun OverlayController.presentJoinWithLink(
 }
 
 /** The picked picture as a square-cropped [GroupMetrics.PICTURE_PX] px JPEG in base64; null when it cannot be read. */
-private suspend fun jpegOf(
+internal suspend fun jpegOf(
     context: Context,
     uri: Uri,
 ): String? =

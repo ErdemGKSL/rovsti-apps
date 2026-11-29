@@ -133,7 +133,25 @@ fun MessagesApp(
         }
         entry<MessagesRoute.NewConversation> { route -> NewConversationPage(container, route, navigator, pop) }
         entry<MessagesRoute.Starred> { StarredEntry(container, navigator) }
-        entry<MessagesRoute.WhatsAppSettings> { WhatsAppSettingsEntry(container) }
+        entry<MessagesRoute.WhatsAppSettings> { WhatsAppSettingsEntry(container) { navigator.push(it) } }
+        entry<MessagesRoute.WaBlocked> {
+            WaVaultGated(container) {
+                dev.rosty.messages.wa.account
+                    .WaBlockedPage(container, pop)
+            }
+        }
+        entry<MessagesRoute.WaPrivacy> {
+            WaVaultGated(container) {
+                dev.rosty.messages.wa.account
+                    .WaPrivacyPage(container, pop) { navigator.push(MessagesRoute.WaBlocked) }
+            }
+        }
+        entry<MessagesRoute.WaProfile> {
+            WaVaultGated(container) {
+                dev.rosty.messages.wa.account
+                    .WaProfilePage(container, pop)
+            }
+        }
         entry<MessagesRoute.SpamSettings> { SpamSettingsEntry(container, pop, popToRoot) }
         entry<MessagesRoute.NotificationSettings> {
             NotificationSettingsEntry(container, pop, popToRoot) { navigator.push(MessagesRoute.WhatsAppSettings) }

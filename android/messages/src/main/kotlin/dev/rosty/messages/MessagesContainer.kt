@@ -207,6 +207,16 @@ open class MessagesContainer(
     /** Every gateway call of the WhatsApp sync, outbox and Status (E6.4s); tests swap in a fake. */
     val waRemote: WaRemote by lazy { createWaRemote() }
 
+    /** E6-WA R7: the blocklist, privacy, my profile and the status audience (WhatsApp, kept in the store). */
+    val waAccount: dev.rosty.messages.wa.account.WaAccount by lazy {
+        dev.rosty.messages.wa.account.WaAccount(
+            waRemote,
+            dev.rosty.messages.wa.account.StoreAccount { waOffline.session.value?.store },
+            waOps,
+            System::currentTimeMillis,
+        )
+    }
+
     /** E6-WA R7: a number's SMS or WhatsApp chat (New Conversation and the threads' "Switch to ..."). */
     val channels: dev.rosty.messages.compose.ChannelSwitch by lazy {
         dev.rosty.messages.compose.ChannelSwitch(sms, wa, waOps) {

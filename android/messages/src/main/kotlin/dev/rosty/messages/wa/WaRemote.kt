@@ -160,6 +160,46 @@ interface WaRemote {
     suspend fun statusThumbnail(statusId: String): Outcome<BytesAnswer>
 
     suspend fun markStatusViewed(ids: List<String>): Outcome<Unit>
+
+    // ---- E6-WA R7: the account and its history (an older gateway answers not found)
+
+    suspend fun postStatus(req: dev.rosty.core.model.wa.PostStatus): Outcome<dev.rosty.core.model.wa.StatusPosted> = Outcome.Err(RustError.Unsupported("status"))
+
+    suspend fun statusViewers(id: String): Outcome<List<dev.rosty.core.model.wa.StatusViewer>> =
+        Outcome.Err(RustError.Unsupported("status"))
+
+    suspend fun revokeStatus(id: String): Outcome<Unit> = Outcome.Err(RustError.Unsupported("status"))
+
+    suspend fun replyStatus(
+        id: String,
+        text: String,
+    ): Outcome<Unit> = Outcome.Err(RustError.Unsupported("status"))
+
+    suspend fun blocklist(): Outcome<List<dev.rosty.core.model.wa.BlockedContact>> = Outcome.Err(RustError.Unsupported("blocklist"))
+
+    suspend fun setBlocked(
+        jid: String,
+        block: Boolean,
+    ): Outcome<Unit> = Outcome.Err(RustError.Unsupported("blocklist"))
+
+    suspend fun privacy(): Outcome<List<dev.rosty.core.model.wa.PrivacyEntry>> = Outcome.Err(RustError.Unsupported("privacy"))
+
+    suspend fun setPrivacy(
+        category: String,
+        value: String,
+    ): Outcome<Unit> = Outcome.Err(RustError.Unsupported("privacy"))
+
+    suspend fun setProfile(change: dev.rosty.core.model.wa.ProfileChange): Outcome<Unit> = Outcome.Err(RustError.Unsupported("profile"))
+
+    suspend fun reuploadMedia(
+        chat: String,
+        messageId: String,
+    ): Outcome<String> = Outcome.Err(RustError.Unsupported("reupload"))
+
+    suspend fun askHistory(chat: String): Outcome<String> = Outcome.Err(RustError.Unsupported("history"))
+
+    suspend fun searchGateway(req: dev.rosty.core.model.wa.GatewaySearchBody): Outcome<dev.rosty.core.model.wa.GatewayHits> =
+        Outcome.Err(RustError.Unsupported("search"))
 }
 
 /**
@@ -394,6 +434,42 @@ class GatewayWaRemote(
     override suspend fun statusThumbnail(statusId: String): Outcome<BytesAnswer> = call { it.statusThumbnail(statusId) }
 
     override suspend fun markStatusViewed(ids: List<String>): Outcome<Unit> = call { it.markStatusViewed(ids).map { } }
+
+    override suspend fun postStatus(req: dev.rosty.core.model.wa.PostStatus) = call { it.postStatus(req) }
+
+    override suspend fun statusViewers(id: String) = call { it.statusViewers(id) }
+
+    override suspend fun revokeStatus(id: String): Outcome<Unit> = call { it.revokeStatus(id).map { } }
+
+    override suspend fun replyStatus(
+        id: String,
+        text: String,
+    ): Outcome<Unit> = call { it.replyStatus(id, text).map { } }
+
+    override suspend fun blocklist() = call { it.blocklist() }
+
+    override suspend fun setBlocked(
+        jid: String,
+        block: Boolean,
+    ): Outcome<Unit> = call { it.setBlocked(jid, block).map { } }
+
+    override suspend fun privacy() = call { it.privacy() }
+
+    override suspend fun setPrivacy(
+        category: String,
+        value: String,
+    ): Outcome<Unit> = call { it.setPrivacy(category, value).map { } }
+
+    override suspend fun setProfile(change: dev.rosty.core.model.wa.ProfileChange): Outcome<Unit> = call { it.setProfile(change).map { } }
+
+    override suspend fun reuploadMedia(
+        chat: String,
+        messageId: String,
+    ): Outcome<String> = call { it.reuploadMedia(chat, messageId).map { r -> r.state } }
+
+    override suspend fun askHistory(chat: String): Outcome<String> = call { it.askHistory(chat).map { r -> r.state } }
+
+    override suspend fun searchGateway(req: dev.rosty.core.model.wa.GatewaySearchBody) = call { it.searchGateway(req) }
 
     companion object {
         /** The `instance` label of the sync's own event socket (echoed in each `wa.event`). */

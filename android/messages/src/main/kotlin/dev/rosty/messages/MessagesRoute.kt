@@ -57,6 +57,18 @@ sealed interface MessagesRoute {
         val jid: String,
     ) : MessagesRoute
 
+    /** E6-WA R7: the people I blocked on WhatsApp. */
+    @Serializable
+    data object WaBlocked : MessagesRoute
+
+    /** E6-WA R7: my WhatsApp privacy settings. */
+    @Serializable
+    data object WaPrivacy : MessagesRoute
+
+    /** E6-WA R7: my WhatsApp name, about and picture. */
+    @Serializable
+    data object WaProfile : MessagesRoute
+
     /** New conversation: a number or a contact, by SMS or WhatsApp. [share] carries a share-in to send. */
     @Serializable
     data class NewConversation(
@@ -178,7 +190,7 @@ fun chromeFor(
         }
 
         is MessagesRoute.SmsThread, is MessagesRoute.WaThread, is MessagesRoute.NewConversation,
-        is MessagesRoute.WaGroupInfo,
+        is MessagesRoute.WaGroupInfo, MessagesRoute.WaBlocked, MessagesRoute.WaPrivacy, MessagesRoute.WaProfile,
         -> {
             ChromeSpec(TabBarMode.Hidden)
         }

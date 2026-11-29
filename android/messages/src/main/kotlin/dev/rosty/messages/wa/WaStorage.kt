@@ -1,5 +1,8 @@
 package dev.rosty.messages.wa
 
+import dev.rosty.design.icons.RostyIcons
+import dev.rosty.design.icons.RostyIcon
+import dev.rosty.design.list.ListRowChevron
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -206,7 +209,10 @@ fun WaHistoryNote(modifier: Modifier = Modifier) {
  * ended, the cap evicted files).
  */
 @Composable
-fun rememberWaSettingsBlocks(container: MessagesContainer): (LazyListScope.() -> Unit)? {
+fun rememberWaSettingsBlocks(
+    container: MessagesContainer,
+    open: (dev.rosty.messages.MessagesRoute) -> Unit = {},
+): (LazyListScope.() -> Unit)? {
     val offline = container.waOffline
     val session by offline.session.collectAsState()
     val history by offline.history.collectAsState()
@@ -220,6 +226,8 @@ fun rememberWaSettingsBlocks(container: MessagesContainer): (LazyListScope.() ->
     val progress = WaHistoryUi.of(history)
     val shown = storage
     return {
+        // E6-WA R7: my profile, privacy and the blocklist.
+        item(key = "wa-account") { WaAccountSection(open, Modifier.padding(top = Spacing.m)) }
         if (progress != null) {
             item(key = "wa-history") { WaHistoryRow(progress, Modifier.padding(top = Spacing.m)) }
         }
@@ -238,6 +246,40 @@ fun rememberWaSettingsBlocks(container: MessagesContainer): (LazyListScope.() ->
         }
         item(key = "wa-links") { WaLinkPreviewSection(links, onChange = container.linkPreviewSetting::set) }
         item(key = "wa-history-note") { WaHistoryNote() }
+    }
+}
+
+/** E6-WA R7: the rows to my profile, my privacy settings and the people I blocked. */
+@Composable
+fun WaAccountSection(
+    open: (dev.rosty.messages.MessagesRoute) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    InsetGroupedSection(modifier, header = stringResource(R.string.wa_account_section)) {
+        row {
+            ListRow(
+                title = stringResource(R.string.wa_profile_title),
+                leading = { RostyIcon(RostyIcons.Person, null, tint = RostyTheme.colors.accent) },
+                trailing = { ListRowChevron() },
+                onClick = { open(dev.rosty.messages.MessagesRoute.WaProfile) },
+            )
+        }
+        row {
+            ListRow(
+                title = stringResource(R.string.wa_privacy_title),
+                leading = { RostyIcon(RostyIcons.Shield, null, tint = RostyTheme.colors.accent) },
+                trailing = { ListRowChevron() },
+                onClick = { open(dev.rosty.messages.MessagesRoute.WaPrivacy) },
+            )
+        }
+        row {
+            ListRow(
+                title = stringResource(R.string.wa_blocked_title),
+                leading = { RostyIcon(RostyIcons.Block, null, tint = RostyTheme.colors.destructive) },
+                trailing = { ListRowChevron() },
+                onClick = { open(dev.rosty.messages.MessagesRoute.WaBlocked) },
+            )
+        }
     }
 }
 

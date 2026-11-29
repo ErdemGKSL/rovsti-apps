@@ -73,7 +73,14 @@ class InboxNamesTest {
     private class FixedWaChats(
         list: List<RichChat>,
         private val found: List<SearchCandidate> = emptyList(),
+        /** E6-WA R7: the store's search index (null: still indexing) and the gateway's search. */
+        private val indexed: List<SearchCandidate>? = null,
+        private val gateway: List<SearchCandidate>? = null,
     ) : WaChats {
+        override suspend fun searchIndexed(query: String) = indexed
+
+        override suspend fun searchGateway(query: String) = gateway
+
         override val chats: Flow<List<RichChat>> = MutableStateFlow(list)
 
         override suspend fun act(
@@ -228,6 +235,34 @@ class InboxNamesTest {
             advanceUntilIdle()
             assertEquals(before, row().snippet)
             assertEquals(false, row().live)
+        }
+
+    @Test fun theSearchIndexCoversEveryChatAndTheGatewayAddsOlderMessages() =
+        scope.runTest {
+            val last = WaMessage("m1", mert, mert, false, now - 5, MessageBody.Text("Dinner?"), emptyList())
+            val chat = RichChat(mert, "mert.k", last, 0, false, ChatMeta(pushName = "Mert K."))
+            // The recent-chat scan would find nothing: the index answers for every chat.
+            val indexed = listOf(SearchCandidate("wa:$mert", "mert.k", "m1", null, "Dinner?", now - 5))
+            val older = listOf(SearchCandidate("wa:$mert", "mert.k", "m0", null, "Dinner last year", now - 400 * 86_400_000L))
+            val wa = FixedWaChats(listOf(chat), indexed = indexed, gateway = older)
+            val model = model(SpamCore(), wa, MutableStateFlow(Book.Empty))
+            advanceUntilIdle()
+
+            model.onAction(InboxAction.SetQuery("Dinner"))
+            advanceUntilIdle()
+            val first = model.state.value.messages
+            assertEquals(listOf("wa:$mert/m1"), first?.hits?.filter { it.key.startsWith("wa:") }?.map { it.key })
+            assertEquals(true, first?.gatewayOffered)
+            assertEquals(false, first?.partial)
+
+            model.onAction(InboxAction.SearchGateway)
+            advanceUntilIdle()
+            val more = model.state.value.messages
+            assertEquals(
+                listOf("wa:$mert/m1", "wa:$mert/m0"),
+                more?.hits?.filter { it.key.startsWith("wa:") }?.map { it.key },
+            )
+            assertEquals(false, more?.gatewayOffered)
         }
 
     @Test fun aSearchResultIsCalledWhatItsInboxRowIsCalled() =

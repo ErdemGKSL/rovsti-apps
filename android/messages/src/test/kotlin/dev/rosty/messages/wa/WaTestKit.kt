@@ -50,7 +50,7 @@ import kotlinx.coroutines.test.runCurrent
 import java.io.File
 
 /** A scripted gateway for the sync, outbox and view-model tests: no network, every call logged. */
-class FakeWaRemote : WaRemote {
+open class FakeWaRemote : WaRemote {
     private val feed = MutableSharedFlow<WaRemoteEvent>(extraBufferCapacity = 256)
 
     /** The `after` of every socket opened. */
@@ -200,6 +200,20 @@ class FakeWaRemote : WaRemote {
         mediaCalls += messageId
         mediaErrors[messageId]?.let { return Outcome.Err(it) }
         return files[messageId]?.takeIf { !down }?.let { Outcome.Ok(it) } ?: Outcome.Err(LOST)
+    }
+
+    /** E6-WA R7: what the sender's phone answers to a re-upload of a message (`ok` takes its error away). */
+    val reuploads = mutableMapOf<String, String>()
+    val reuploadCalls = mutableListOf<String>()
+
+    override suspend fun reuploadMedia(
+        chat: String,
+        messageId: String,
+    ): Outcome<String> {
+        reuploadCalls += messageId
+        val answer = reuploads[messageId] ?: "timeout"
+        if (answer == "ok") mediaErrors.remove(messageId)
+        return Outcome.Ok(answer)
     }
 
     override suspend fun statuses(): Outcome<StatusList> =

@@ -272,6 +272,110 @@ class WaDownloadsTest {
             assertTrue(downloads.tap(store, WaMediaRef(ADA, "old")))
         }
 
+    // ---- E6-WA R7: an expired link is asked again from the sender's phone
+
+    /** Rust's `wa.media_retry_step` as far as these tests go: ask once, then download or give up. */
+    private val retrySteps =
+        { req: dev.rosty.core.model.wa.MediaRetryStepRequest ->
+            val ev = req.event
+            val (phase, effect) =
+                when {
+                    ev.type == "download_failed" && ev.expired == true && req.retry.asks == 0 -> "asking" to "ask_reupload"
+                    ev.type == "download_failed" -> "failed" to "none"
+                    ev.answer == "ok" -> "downloading" to "download"
+                    ev.answer == "not_found" -> "gone" to "none"
+                    ev.answer == "timeout" -> "timed_out" to "none"
+                    else -> "failed" to "none"
+                }
+            val asks = req.retry.asks + if (effect == "ask_reupload") 1 else 0
+            dev.rosty.core.model.wa.MediaRetryStepAnswer(
+                dev.rosty.core.model.wa.MediaRetry(phase, asks = asks),
+                effect,
+                busy = phase == "asking" || phase == "downloading",
+                canRetry = phase == "failed" || phase == "timed_out",
+            )
+        }
+
+    private fun TestScope.retrying() =
+        WaDownloads(
+            backgroundScope,
+            remote,
+            dir,
+            { now },
+            device,
+            wake = { wakes += it },
+            io = Dispatchers.Unconfined,
+            retryStep = { retrySteps(it) },
+        )
+
+    private fun expired() =
+        RustError.NotFound(
+            "media expired",
+            kotlinx.serialization.json.buildJsonObject { put("reason", kotlinx.serialization.json.JsonPrimitive("media_expired")) },
+        )
+
+    @Test fun anExpiredFileIsAskedAgainFromTheSendersPhoneAndThenDownloads() =
+        runTest {
+            seed("old", WaSyncKind.Image, "image/jpeg")
+            remote.mediaErrors["old"] = expired()
+            remote.reuploads["old"] = "ok"
+            val store = store()
+            val downloads = retrying()
+            downloads.tap(store, WaMediaRef(ADA, "old"))
+
+            downloads.kick(store) {}.join()
+
+            assertEquals(listOf("old"), remote.reuploadCalls)
+            assertEquals(WaSyncMediaState.Ready, stateOf(store, "old").state)
+            assertNull(downloads.retries.value["old"])
+        }
+
+    @Test fun aPhoneThatNeverAnswersLeavesTheFileGoneWithTheReason() =
+        runTest {
+            seed("old", WaSyncKind.Image, "image/jpeg")
+            remote.mediaErrors["old"] = expired()
+            val store = store()
+            val downloads = retrying()
+            downloads.tap(store, WaMediaRef(ADA, "old"))
+
+            downloads.kick(store) {}.join()
+
+            assertEquals(WaSyncMediaState.Gone, stateOf(store, "old").state)
+            assertEquals("timed_out", downloads.retries.value["old"])
+            // A tap asks again from the start.
+            downloads.tap(store, WaMediaRef(ADA, "old"))
+            assertNull(downloads.retries.value["old"])
+        }
+
+    @Test fun aFileTheSenderNoLongerHasIsGone() =
+        runTest {
+            seed("old", WaSyncKind.Image, "image/jpeg")
+            remote.mediaErrors["old"] = expired()
+            remote.reuploads["old"] = "not_found"
+            val store = store()
+            val downloads = retrying()
+            downloads.tap(store, WaMediaRef(ADA, "old"))
+
+            downloads.kick(store) {}.join()
+
+            assertEquals(WaSyncMediaState.Gone, stateOf(store, "old").state)
+            assertEquals("gone", downloads.retries.value["old"])
+        }
+
+    @Test fun aNotFoundWithoutTheExpiredReasonIsNotAskedAgain() =
+        runTest {
+            seed("old", WaSyncKind.Image, "image/jpeg")
+            remote.mediaErrors["old"] = RustError.NotFound("no such media")
+            val store = store()
+            val downloads = retrying()
+            downloads.tap(store, WaMediaRef(ADA, "old"))
+
+            downloads.kick(store) {}.join()
+
+            assertTrue(remote.reuploadCalls.isEmpty())
+            assertEquals(WaSyncMediaState.Gone, stateOf(store, "old").state)
+        }
+
     @Test fun withoutANetworkNothingIsTriedAndTheWakeJobIsAsked() =
         runTest {
             seed("video", WaSyncKind.Video, "video/mp4")

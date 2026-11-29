@@ -107,7 +107,10 @@ class GlobalSearch(
         val byWa = HashMap<String, InboxRowUi>()
         for (r in rows) r.waChat?.let { byWa[it] = r }
         val found =
-            wa.searchGateway(q)?.map { c -> byWa[c.chatKey.removePrefix("wa:")]?.let { c.copy(chatTitle = it.title) } ?: c }
+            wa.searchGateway(q)?.map { c ->
+                byWa[c.chatKey.removePrefix("wa:")]?.let { c.copy(chatTitle = it.title) }
+                    ?: c
+            }
         val extra = found?.let { rank(q, false, it, emptyMap(), byWa) }.orEmpty()
         val known = section.hits.mapTo(HashSet()) { it.key }
         val hits = section.hits + extra.filter { it.key !in known }
@@ -129,26 +132,26 @@ class GlobalSearch(
         val answer = chat.globalSearch(GlobalSearchRequest(q, partial, candidates)).getOrNull() ?: return null
         val at = now()
         return answer.hits.map { hit ->
-                val row =
-                    if (hit.chatKey.startsWith("wa:")) {
-                        byWa[hit.chatKey.removePrefix("wa:")]
-                    } else {
-                        hit.chatKey
-                            .removePrefix("sms:")
-                            .toLongOrNull()
-                            ?.let(bySms::get)
-                    }
-                SearchHitUi(
-                    key = "${hit.chatKey}/${hit.messageId}",
-                    title = hit.chatTitle,
-                    avatar = row?.avatar ?: RowAvatar(colorKey = hit.chatKey),
-                    time = time.label(hit.atMs, at),
-                    snippet = hit.snippet,
-                    highlightStart = hit.highlight.start,
-                    highlightEnd = hit.highlight.end,
-                    route = routeOf(hit.chatKey, hit.messageId, hit.atMs, row),
-                )
-            }
+            val row =
+                if (hit.chatKey.startsWith("wa:")) {
+                    byWa[hit.chatKey.removePrefix("wa:")]
+                } else {
+                    hit.chatKey
+                        .removePrefix("sms:")
+                        .toLongOrNull()
+                        ?.let(bySms::get)
+                }
+            SearchHitUi(
+                key = "${hit.chatKey}/${hit.messageId}",
+                title = hit.chatTitle,
+                avatar = row?.avatar ?: RowAvatar(colorKey = hit.chatKey),
+                time = time.label(hit.atMs, at),
+                snippet = hit.snippet,
+                highlightStart = hit.highlight.start,
+                highlightEnd = hit.highlight.end,
+                route = routeOf(hit.chatKey, hit.messageId, hit.atMs, row),
+            )
+        }
     }
 
     private fun smsCandidates(

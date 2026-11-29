@@ -58,7 +58,10 @@ class SwitchMenuShotTest : ShotTest() {
                             headerMenu =
                                 persistentListOf(
                                     MenuItem.Action(res.getString(R.string.tools_find), RostyIcons.Search) {},
-                                    MenuItem.Action(res.getString(R.string.tools_jump_date), RostyIcons.CalendarPlus) {},
+                                    MenuItem.Action(
+                                        res.getString(R.string.tools_jump_date),
+                                        RostyIcons.CalendarPlus,
+                                    ) {},
                                     MenuItem.Separator,
                                     switchItem,
                                     MenuItem.Action(res.getString(R.string.tools_next_unread), RostyIcons.ArrowDown) {},

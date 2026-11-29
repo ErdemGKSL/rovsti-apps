@@ -14,11 +14,13 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -42,16 +44,18 @@ import dev.rosty.design.transition.TabNavigator
 import dev.rosty.messages.MessagesContainer
 import dev.rosty.messages.MessagesRoute
 import dev.rosty.messages.R
+import dev.rosty.messages.compose.ChannelSwitch
 import dev.rosty.messages.compose.presentForward
 import dev.rosty.messages.conversation.BubbleState
 import dev.rosty.messages.conversation.BubbleUi
+import dev.rosty.messages.conversation.ComposerMode
 import dev.rosty.messages.conversation.ConversationActions
 import dev.rosty.messages.conversation.ConversationEffects
 import dev.rosty.messages.conversation.ConversationScreen
+import dev.rosty.messages.conversation.DeeperFind
 import dev.rosty.messages.conversation.MediaAnchors
 import dev.rosty.messages.conversation.bubblesOf
 import dev.rosty.messages.conversation.handlePill
-import dev.rosty.messages.compose.ChannelSwitch
 import dev.rosty.messages.conversation.headerMenu
 import dev.rosty.messages.conversation.rememberDayLabels
 import dev.rosty.messages.conversation.rememberDetector
@@ -68,6 +72,9 @@ import dev.rosty.messages.settings.findComponentActivity
 import dev.rosty.messages.settings.replies.rememberComposerExtras
 import dev.rosty.messages.starred.rememberMarkHost
 import dev.rosty.messages.ui.LocalWantAvatar
+import dev.rosty.messages.wa.account.HistoryTopRow
+import dev.rosty.messages.wa.account.PhoneHistory
+import dev.rosty.messages.wa.account.confirmBlock
 import dev.rosty.messages.wa.group.presentJoin
 import dev.rosty.messages.wa.rich.RichCard
 import dev.rosty.messages.wa.rich.rememberRichActions
@@ -78,17 +85,10 @@ import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
-import dev.rosty.messages.conversation.DeeperFind
-import dev.rosty.messages.conversation.ComposerMode
-import dev.rosty.messages.wa.account.confirmBlock
-import dev.rosty.messages.wa.account.HistoryTopRow
-import dev.rosty.messages.wa.account.PhoneHistory
-import kotlinx.coroutines.delay
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.mutableIntStateOf
 import kotlinx.coroutines.withContext
 
 /** [WaWords] from the app's resources. */
@@ -469,8 +469,13 @@ fun WaThreadPage(
                 search = { query, beforeMs, beforeId ->
                     container.waOffline.session.value
                         ?.store
-                        ?.search(query, model.chatJid.value, dev.rosty.core.model.wa.SearchBefore(beforeMs, beforeId), limit = 1)
-                        ?.getOrNull()
+                        ?.search(
+                            query,
+                            model.chatJid.value,
+                            dev.rosty.core.model.wa
+                                .SearchBefore(beforeMs, beforeId),
+                            limit = 1,
+                        )?.getOrNull()
                         ?.hits
                         ?.firstOrNull()
                         ?.let { it.id to it.ts }
@@ -519,16 +524,16 @@ fun WaThreadPage(
     val marks = rememberMarkHost(container, overlays, tag, rememberDayLabels()) { model.state.value.title }
     val showHistory = state.loaded && !state.hasOlder && state.items.isNotEmpty()
     val historyContent: @Composable () -> Unit = {
-                // Composed only once it scrolls into view: only then is the phone asked.
-                LaunchedEffect(history) { history.reachedEnd() }
-                LaunchedEffect(history, historyRow) {
-                    while (historyRow == "asking") {
-                        delay(HISTORY_TICK_MS)
-                        history.tick()
-                    }
-                }
-                LaunchedEffect(history) { container.waOffline.changes.collect { history.changed() } }
-                HistoryTopRow(historyRow, onRetry = { scope.launch { history.retry() } })
+        // Composed only once it scrolls into view: only then is the phone asked.
+        LaunchedEffect(history) { history.reachedEnd() }
+        LaunchedEffect(history, historyRow) {
+            while (historyRow == "asking") {
+                delay(HISTORY_TICK_MS)
+                history.tick()
+            }
+        }
+        LaunchedEffect(history) { container.waOffline.changes.collect { history.changed() } }
+        HistoryTopRow(historyRow, onRetry = { scope.launch { history.retry() } })
     }
     val actions =
         remember(
@@ -719,7 +724,13 @@ fun WaThreadPage(
                 state =
                     marks.marked(state).let {
                         if (blocked) {
-                            it.copy(composer = ComposerMode.ReadOnly(res.getString(R.string.wa_blocked_composer), tappable = true))
+                            it.copy(
+                                composer =
+                                    ComposerMode.ReadOnly(
+                                        res.getString(R.string.wa_blocked_composer),
+                                        tappable = true,
+                                    ),
+                            )
                         } else {
                             it
                         }
@@ -770,7 +781,11 @@ private fun rememberPhoneHistory(
                     ?.historyRead(jid)
                     ?.getOrNull()
             },
-            noteAsked = { at -> container.waOffline.session.value?.store?.historyAsked(jid, at) },
+            noteAsked = { at ->
+                container.waOffline.session.value
+                    ?.store
+                    ?.historyAsked(jid, at)
+            },
             ask = { container.waRemote.askHistory(jid) },
             now = System::currentTimeMillis,
         )

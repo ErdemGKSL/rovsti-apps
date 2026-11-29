@@ -1,8 +1,5 @@
 package dev.rosty.messages.wa
 
-import dev.rosty.design.icons.RostyIcons
-import dev.rosty.design.icons.RostyIcon
-import dev.rosty.design.list.ListRowChevron
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,8 +23,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import dev.rosty.core.model.wa.WaSyncMediaStats
+import dev.rosty.design.icons.RostyIcon
+import dev.rosty.design.icons.RostyIcons
 import dev.rosty.design.list.InsetGroupedSection
 import dev.rosty.design.list.ListRow
+import dev.rosty.design.list.ListRowChevron
 import dev.rosty.design.list.ListRowSwitch
 import dev.rosty.design.overlay.LocalOverlayOrNull
 import dev.rosty.design.overlay.MenuItem

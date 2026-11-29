@@ -440,32 +440,37 @@ fun SmsThreadPage(
                                     )
                                 },
                                 // E6-WA R7: the same person on WhatsApp, the unsent text carried over.
-                                route.addresses.singleOrNull()?.takeIf {
-                                    ChannelSwitch.offersWhatsApp(container.wa.linkState.value, route.addresses)
-                                }?.let { number ->
-                                    MenuItem.Action(res.getString(R.string.thread_switch_whatsapp), RostyIcons.WhatsApp) {
-                                        container.scope.launch {
-                                            when (
-                                                val result =
-                                                    container.channels.toWhatsApp(
-                                                        number,
-                                                        model.state.value.title,
-                                                        composer.text.toString(),
-                                                    )
-                                            ) {
-                                                is ChannelSwitch.Result.Open -> {
-                                                    composer.setTextAndPlaceCursorAtEnd("")
-                                                    model.onDraft("")
-                                                    onReplace(result.route)
-                                                }
+                                route.addresses
+                                    .singleOrNull()
+                                    ?.takeIf {
+                                        ChannelSwitch.offersWhatsApp(container.wa.linkState.value, route.addresses)
+                                    }?.let { number ->
+                                        MenuItem.Action(
+                                            res.getString(R.string.thread_switch_whatsapp),
+                                            RostyIcons.WhatsApp,
+                                        ) {
+                                            container.scope.launch {
+                                                when (
+                                                    val result =
+                                                        container.channels.toWhatsApp(
+                                                            number,
+                                                            model.state.value.title,
+                                                            composer.text.toString(),
+                                                        )
+                                                ) {
+                                                    is ChannelSwitch.Result.Open -> {
+                                                        composer.setTextAndPlaceCursorAtEnd("")
+                                                        model.onDraft("")
+                                                        onReplace(result.route)
+                                                    }
 
-                                                is ChannelSwitch.Result.Toast -> {
-                                                    overlays.showToast(result.text.resolve(context))
+                                                    is ChannelSwitch.Result.Toast -> {
+                                                        overlays.showToast(result.text.resolve(context))
+                                                    }
                                                 }
                                             }
                                         }
-                                    }
-                                },
+                                    },
                                 // M43: the next chat with unread messages, in the inbox's order.
                                 MenuItem.Action(res.getString(R.string.tools_next_unread), RostyIcons.ArrowDown) {
                                     container.scope.launch {

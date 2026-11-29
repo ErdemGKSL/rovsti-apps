@@ -448,15 +448,33 @@ class WaSyncStore internal constructor(
         chat: String? = null,
         before: dev.rosty.core.model.wa.SearchBefore? = null,
         limit: Int = SEARCH_PAGE,
-    ): Outcome<dev.rosty.core.model.wa.WaSyncSearchPage> = live { ops.search(dev.rosty.core.model.wa.WaSyncSearchRequest(id, query, chat, before, limit)) }
+    ): Outcome<dev.rosty.core.model.wa.WaSyncSearchPage> =
+        live {
+            ops.search(
+                dev.rosty.core.model.wa
+                    .WaSyncSearchRequest(id, query, chat, before, limit),
+            )
+        }
 
     /** Indexes a batch of rows stored before the search index existed (E6-WA R7); run until `done`. */
     suspend fun searchIndexStep(batch: Int = INDEX_BATCH): Outcome<dev.rosty.core.model.wa.WaSyncIndexStep> =
-        live { ops.searchIndexStep(dev.rosty.core.model.wa.WaSyncIndexStepRequest(id, batch)) }
+        live {
+            ops.searchIndexStep(
+                dev.rosty.core.model.wa
+                    .WaSyncIndexStepRequest(id, batch),
+            )
+        }
 
     /** Keeps the blocklist the gateway answered (E6-WA R7). */
-    suspend fun blockedStore(blocked: List<dev.rosty.core.model.wa.BlockedContact>): Outcome<dev.rosty.core.model.wa.WaSyncBlocked> =
-        live { ops.blockedStore(dev.rosty.core.model.wa.WaSyncBlockedStoreRequest(id, blocked)) }
+    suspend fun blockedStore(
+        blocked: List<dev.rosty.core.model.wa.BlockedContact>,
+    ): Outcome<dev.rosty.core.model.wa.WaSyncBlocked> =
+        live {
+            ops.blockedStore(
+                dev.rosty.core.model.wa
+                    .WaSyncBlockedStoreRequest(id, blocked),
+            )
+        }
 
     /** One person blocked or unblocked after WhatsApp said yes (E6-WA R7). */
     suspend fun blockedSet(
@@ -464,29 +482,64 @@ class WaSyncStore internal constructor(
         alt: String?,
         block: Boolean,
         nowMs: Long,
-    ): Outcome<dev.rosty.core.model.wa.WaSyncBlocked> = live { ops.blockedSet(dev.rosty.core.model.wa.WaSyncBlockedSetRequest(id, jid, alt, block, nowMs)) }
+    ): Outcome<dev.rosty.core.model.wa.WaSyncBlocked> =
+        live {
+            ops.blockedSet(
+                dev.rosty.core.model.wa
+                    .WaSyncBlockedSetRequest(id, jid, alt, block, nowMs),
+            )
+        }
 
     /** The blocklist as last stored (E6-WA R7). */
-    suspend fun blockedRead(): Outcome<dev.rosty.core.model.wa.WaSyncBlocked> = live { ops.blockedRead(dev.rosty.core.model.wa.WaSyncBlockedReadRequest(id)) }
+    suspend fun blockedRead(): Outcome<dev.rosty.core.model.wa.WaSyncBlocked> =
+        live {
+            ops.blockedRead(
+                dev.rosty.core.model.wa
+                    .WaSyncBlockedReadRequest(id),
+            )
+        }
 
     /** A small account value, JSON text (E6-WA R7). */
-    suspend fun setting(key: String): Outcome<dev.rosty.core.model.wa.WaSyncSetting> = live { ops.settingGet(dev.rosty.core.model.wa.WaSyncSettingGetRequest(id, key)) }
+    suspend fun setting(key: String): Outcome<dev.rosty.core.model.wa.WaSyncSetting> =
+        live {
+            ops.settingGet(
+                dev.rosty.core.model.wa
+                    .WaSyncSettingGetRequest(id, key),
+            )
+        }
 
     /** Keeps (or with null forgets) a small account value (E6-WA R7). */
     suspend fun setSetting(
         key: String,
         value: String?,
-    ): Outcome<dev.rosty.core.model.wa.WaSyncSetting> = live { ops.settingSet(dev.rosty.core.model.wa.WaSyncSettingSetRequest(id, key, value)) }
+    ): Outcome<dev.rosty.core.model.wa.WaSyncSetting> =
+        live {
+            ops.settingSet(
+                dev.rosty.core.model.wa
+                    .WaSyncSettingSetRequest(id, key, value),
+            )
+        }
 
     /** What [chat] knows about its older history (E6-WA R7). */
     suspend fun historyRead(chat: String): Outcome<dev.rosty.core.model.wa.WaSyncHistoryRead> =
-        live { ops.historyRead(dev.rosty.core.model.wa.WaSyncHistoryReadRequest(id, chat)) }
+        live {
+            ops.historyRead(
+                dev.rosty.core.model.wa
+                    .WaSyncHistoryReadRequest(id, chat),
+            )
+        }
 
     /** My phone was asked for older messages of [chat] at [nowMs] (E6-WA R7). */
     suspend fun historyAsked(
         chat: String,
         nowMs: Long,
-    ): Outcome<dev.rosty.core.model.wa.WaSyncHistoryRead> = live { ops.historyAsked(dev.rosty.core.model.wa.WaSyncHistoryAskedRequest(id, chat, nowMs)) }
+    ): Outcome<dev.rosty.core.model.wa.WaSyncHistoryRead> =
+        live {
+            ops.historyAsked(
+                dev.rosty.core.model.wa
+                    .WaSyncHistoryAskedRequest(id, chat, nowMs),
+            )
+        }
 
     // ---- the gateway process, the linked account, history progress, unlink
 

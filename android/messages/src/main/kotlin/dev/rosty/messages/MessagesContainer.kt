@@ -211,7 +211,8 @@ open class MessagesContainer(
     val waAccount: dev.rosty.messages.wa.account.WaAccount by lazy {
         dev.rosty.messages.wa.account.WaAccount(
             waRemote,
-            dev.rosty.messages.wa.account.StoreAccount { waOffline.session.value?.store },
+            dev.rosty.messages.wa.account
+                .StoreAccount { waOffline.session.value?.store },
             waOps,
             System::currentTimeMillis,
         )
@@ -220,7 +221,8 @@ open class MessagesContainer(
     /** E6-WA R7: a number's SMS or WhatsApp chat (New Conversation and the threads' "Switch to ..."). */
     val channels: dev.rosty.messages.compose.ChannelSwitch by lazy {
         dev.rosty.messages.compose.ChannelSwitch(sms, wa, waOps) {
-            dev.rosty.platform.identity.PhoneNumbers.e164(it, homeRegion)
+            dev.rosty.platform.identity.PhoneNumbers
+                .e164(it, homeRegion)
         }
     }
 

@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -59,11 +60,10 @@ import dev.rosty.design.theme.RostyTheme
 import dev.rosty.design.theme.Spacing
 import dev.rosty.messages.theme.StatusMetrics
 import dev.rosty.messages.ui.MessagesAvatar
-import kotlinx.collections.immutable.ImmutableList
-import dev.rosty.messages.viewer.rememberVideoPlayers
-import dev.rosty.messages.viewer.VideoSurface
 import dev.rosty.messages.viewer.PauseInBackground
-import androidx.compose.runtime.DisposableEffect
+import dev.rosty.messages.viewer.VideoSurface
+import dev.rosty.messages.viewer.rememberVideoPlayers
+import kotlinx.collections.immutable.ImmutableList
 import java.io.File
 
 /** The words of the viewer, from `strings.xml`. */
@@ -437,7 +437,8 @@ private fun Body(
 @Composable
 private fun StatusVideo(file: File) {
     val players = rememberVideoPlayers()
-    val player = remember(file, players) { players.open(file, loop = false, muted = false, startMs = 0, autoplay = true) }
+    val player =
+        remember(file, players) { players.open(file, loop = false, muted = false, startMs = 0, autoplay = true) }
     DisposableEffect(player) { onDispose { player.release() } }
     PauseInBackground(player, resume = true)
     VideoSurface(player, Modifier.fillMaxSize())

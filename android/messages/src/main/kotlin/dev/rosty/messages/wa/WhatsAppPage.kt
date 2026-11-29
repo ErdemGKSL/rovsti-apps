@@ -1,10 +1,5 @@
 package dev.rosty.messages.wa
 
-import kotlinx.coroutines.launch
-import dev.rosty.messages.wa.account.confirmStatusDelete
-import dev.rosty.messages.wa.account.presentStatusViewers
-import dev.rosty.messages.wa.account.presentStatusReply
-import dev.rosty.messages.wa.account.presentStatusComposer
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -63,6 +58,10 @@ import dev.rosty.messages.inbox.presentMute
 import dev.rosty.messages.inbox.rememberInboxStrings
 import dev.rosty.messages.settings.findComponentActivity
 import dev.rosty.messages.ui.LocalWantAvatar
+import dev.rosty.messages.wa.account.confirmStatusDelete
+import dev.rosty.messages.wa.account.presentStatusComposer
+import dev.rosty.messages.wa.account.presentStatusReply
+import dev.rosty.messages.wa.account.presentStatusViewers
 import dev.rosty.messages.wa.status.StatusPeople
 import dev.rosty.messages.wa.status.StatusPerson
 import dev.rosty.messages.wa.status.StatusRow
@@ -78,6 +77,7 @@ import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
 import java.time.ZoneId
 import dev.rosty.shell.wa.WaVaultGated as ShellWaVaultGated
 
@@ -291,9 +291,10 @@ private fun WhatsAppTabPage(
     val statusWords = rememberStatusWords()
     val statuses by container.statusFeed.list.collectAsState()
     val status by statusRow(container, statuses, statusWords)
+    val clock = LocalRostyClock.current
     val viewerWords = rememberStatusViewerWords(statusWords, System::currentTimeMillis)
     val viewer =
-        remember(container, navigator, overlays, res) {
+        remember(container, navigator, overlays, res, clock) {
             val reload = { container.scope.launch { container.statusFeed.reload() } }
             StatusViewerActions(
                 picture = container.statusFeed::picture,
@@ -302,14 +303,19 @@ private fun WhatsAppTabPage(
                 // E6-WA R7: reply, who viewed mine, delete mine.
                 onReply = { overlays.presentStatusReply(res, container, it) },
                 onViewers = { item ->
-                    overlays.presentStatusViewers(res, container, item) { statusWords.ago(System.currentTimeMillis(), it) }
+                    overlays.presentStatusViewers(res, container, item) { statusWords.ago(clock.nowMillis(), it) }
                 },
                 onDelete = { item -> overlays.confirmStatusDelete(res, container, item) { reload() } },
             )
         }
     val newUpdate =
         remember(container, overlays, res) {
-            { overlays.presentStatusComposer(res, container) { container.scope.launch { container.statusFeed.reload() } } }
+            {
+                overlays.presentStatusComposer(
+                    res,
+                    container,
+                ) { container.scope.launch { container.statusFeed.reload() } }
+            }
         }
     CompositionLocalProvider(LocalWantAvatar provides container.avatars::want) {
         InboxScreen(
@@ -414,21 +420,33 @@ fun presentStatus(
     val others = status.people.filter { !it.mine }
     overlays.present(
         SheetEntry(title = words.title, detents = persistentListOf(Detent.Medium, Detent.Large)) { sheet ->
-            StatusPeople(status, words, onNew = onNew?.let { new -> { overlays.dismissAll(); new() } }, newLabel = newLabel, onOpen = { person: StatusPerson ->
-                overlays.dismissAll()
-                if (person.mine) {
-                    overlays.showStatusViewer(persistentListOf(person), 0, viewerWords, viewer)
-                } else {
-                    overlays.showStatusViewer(
-                        kotlinx.collections.immutable
-                            .persistentListOf<StatusPerson>()
-                            .addAll(others),
-                        others.indexOf(person).coerceAtLeast(0),
-                        viewerWords,
-                        viewer,
-                    )
-                }
-            })
+            StatusPeople(
+                status,
+                words,
+                onNew =
+                    onNew?.let { new ->
+                        {
+                            overlays.dismissAll()
+                            new()
+                        }
+                    },
+                newLabel = newLabel,
+                onOpen = { person: StatusPerson ->
+                    overlays.dismissAll()
+                    if (person.mine) {
+                        overlays.showStatusViewer(persistentListOf(person), 0, viewerWords, viewer)
+                    } else {
+                        overlays.showStatusViewer(
+                            kotlinx.collections.immutable
+                                .persistentListOf<StatusPerson>()
+                                .addAll(others),
+                            others.indexOf(person).coerceAtLeast(0),
+                            viewerWords,
+                            viewer,
+                        )
+                    }
+                },
+            )
         },
     )
 }

@@ -243,7 +243,17 @@ class InboxNamesTest {
             val chat = RichChat(mert, "mert.k", last, 0, false, ChatMeta(pushName = "Mert K."))
             // The recent-chat scan would find nothing: the index answers for every chat.
             val indexed = listOf(SearchCandidate("wa:$mert", "mert.k", "m1", null, "Dinner?", now - 5))
-            val older = listOf(SearchCandidate("wa:$mert", "mert.k", "m0", null, "Dinner last year", now - 400 * 86_400_000L))
+            val older =
+                listOf(
+                    SearchCandidate(
+                        "wa:$mert",
+                        "mert.k",
+                        "m0",
+                        null,
+                        "Dinner last year",
+                        now - 400 * 86_400_000L,
+                    ),
+                )
             val wa = FixedWaChats(listOf(chat), indexed = indexed, gateway = older)
             val model = model(SpamCore(), wa, MutableStateFlow(Book.Empty))
             advanceUntilIdle()

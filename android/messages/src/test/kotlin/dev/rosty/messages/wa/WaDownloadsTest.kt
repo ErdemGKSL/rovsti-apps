@@ -280,16 +280,35 @@ class WaDownloadsTest {
             val ev = req.event
             val (phase, effect) =
                 when {
-                    ev.type == "download_failed" && ev.expired == true && req.retry.asks == 0 -> "asking" to "ask_reupload"
-                    ev.type == "download_failed" -> "failed" to "none"
-                    ev.answer == "ok" -> "downloading" to "download"
-                    ev.answer == "not_found" -> "gone" to "none"
-                    ev.answer == "timeout" -> "timed_out" to "none"
-                    else -> "failed" to "none"
+                    ev.type == "download_failed" && ev.expired == true && req.retry.asks == 0 -> {
+                        "asking" to
+                            "ask_reupload"
+                    }
+
+                    ev.type == "download_failed" -> {
+                        "failed" to "none"
+                    }
+
+                    ev.answer == "ok" -> {
+                        "downloading" to "download"
+                    }
+
+                    ev.answer == "not_found" -> {
+                        "gone" to "none"
+                    }
+
+                    ev.answer == "timeout" -> {
+                        "timed_out" to "none"
+                    }
+
+                    else -> {
+                        "failed" to "none"
+                    }
                 }
             val asks = req.retry.asks + if (effect == "ask_reupload") 1 else 0
             dev.rosty.core.model.wa.MediaRetryStepAnswer(
-                dev.rosty.core.model.wa.MediaRetry(phase, asks = asks),
+                dev.rosty.core.model.wa
+                    .MediaRetry(phase, asks = asks),
                 effect,
                 busy = phase == "asking" || phase == "downloading",
                 canRetry = phase == "failed" || phase == "timed_out",
@@ -311,7 +330,12 @@ class WaDownloadsTest {
     private fun expired() =
         RustError.NotFound(
             "media expired",
-            kotlinx.serialization.json.buildJsonObject { put("reason", kotlinx.serialization.json.JsonPrimitive("media_expired")) },
+            kotlinx.serialization.json.buildJsonObject {
+                put(
+                    "reason",
+                    kotlinx.serialization.json.JsonPrimitive("media_expired"),
+                )
+            },
         )
 
     @Test fun anExpiredFileIsAskedAgainFromTheSendersPhoneAndThenDownloads() =

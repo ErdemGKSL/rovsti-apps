@@ -123,9 +123,23 @@ class WaAccountTest {
             val shown = account.visible(list)
 
             assertEquals(listOf(ADA), shown.authors.map { it.author })
-            assertEquals(listOf("a1", "a2"), shown.authors.single().items.map { it.id })
+            assertEquals(
+                listOf("a1", "a2"),
+                shown.authors
+                    .single()
+                    .items
+                    .map { it.id },
+            )
             val blocked = asked?.jsonObject?.get("blocked")?.jsonArray
-            assertEquals(BEN, blocked?.single()?.jsonObject?.get("jid")?.jsonPrimitive?.content)
+            assertEquals(
+                BEN,
+                blocked
+                    ?.single()
+                    ?.jsonObject
+                    ?.get("jid")
+                    ?.jsonPrimitive
+                    ?.content,
+            )
         }
 
     @Test fun nobodyBlockedAsksRustNothing() =
@@ -136,10 +150,21 @@ class WaAccountTest {
 
     @Test fun anUpdateGoesToTheAudienceLastChosen() =
         runBlocking {
-            store.settings["status_audience"] = Json.encodeToString(Audience.serializer(), Audience("only", listOf(ADA)))
+            store.settings["status_audience"] =
+                Json.encodeToString(Audience.serializer(), Audience("only", listOf(ADA)))
             assertEquals("s1", account.post(PostStatus("text", text = "Merhaba")))
-            assertEquals("only", remote.posted.single().audience.mode)
-            assertEquals(listOf(ADA), remote.posted.single().audience.jids)
+            assertEquals(
+                "only",
+                remote.posted
+                    .single()
+                    .audience.mode,
+            )
+            assertEquals(
+                listOf(ADA),
+                remote.posted
+                    .single()
+                    .audience.jids,
+            )
         }
 
     @Test fun withoutAStoredAudienceMyContactsSeeIt() =

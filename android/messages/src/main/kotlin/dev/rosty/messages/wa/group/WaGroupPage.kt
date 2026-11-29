@@ -270,7 +270,10 @@ private suspend fun OverlayController.presentMember(
         val blocked = container.waAccount.isBlocked(member.jid)
         val controller = this
         items +=
-            ActionSheetAction(res.getString(if (blocked) R.string.wa_unblock else R.string.wa_block), destructive = !blocked) {
+            ActionSheetAction(
+                res.getString(if (blocked) R.string.wa_unblock else R.string.wa_block),
+                destructive = !blocked,
+            ) {
                 controller.confirmBlock(res, container, member.jid, null, member.name, block = !blocked)
             }
     }

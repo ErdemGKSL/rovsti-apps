@@ -163,7 +163,8 @@ interface WaRemote {
 
     // ---- E6-WA R7: the account and its history (an older gateway answers not found)
 
-    suspend fun postStatus(req: dev.rosty.core.model.wa.PostStatus): Outcome<dev.rosty.core.model.wa.StatusPosted> = Outcome.Err(RustError.Unsupported("status"))
+    suspend fun postStatus(req: dev.rosty.core.model.wa.PostStatus): Outcome<dev.rosty.core.model.wa.StatusPosted> =
+        Outcome.Err(RustError.Unsupported("status"))
 
     suspend fun statusViewers(id: String): Outcome<List<dev.rosty.core.model.wa.StatusViewer>> =
         Outcome.Err(RustError.Unsupported("status"))
@@ -175,21 +176,24 @@ interface WaRemote {
         text: String,
     ): Outcome<Unit> = Outcome.Err(RustError.Unsupported("status"))
 
-    suspend fun blocklist(): Outcome<List<dev.rosty.core.model.wa.BlockedContact>> = Outcome.Err(RustError.Unsupported("blocklist"))
+    suspend fun blocklist(): Outcome<List<dev.rosty.core.model.wa.BlockedContact>> =
+        Outcome.Err(RustError.Unsupported("blocklist"))
 
     suspend fun setBlocked(
         jid: String,
         block: Boolean,
     ): Outcome<Unit> = Outcome.Err(RustError.Unsupported("blocklist"))
 
-    suspend fun privacy(): Outcome<List<dev.rosty.core.model.wa.PrivacyEntry>> = Outcome.Err(RustError.Unsupported("privacy"))
+    suspend fun privacy(): Outcome<List<dev.rosty.core.model.wa.PrivacyEntry>> =
+        Outcome.Err(RustError.Unsupported("privacy"))
 
     suspend fun setPrivacy(
         category: String,
         value: String,
     ): Outcome<Unit> = Outcome.Err(RustError.Unsupported("privacy"))
 
-    suspend fun setProfile(change: dev.rosty.core.model.wa.ProfileChange): Outcome<Unit> = Outcome.Err(RustError.Unsupported("profile"))
+    suspend fun setProfile(change: dev.rosty.core.model.wa.ProfileChange): Outcome<Unit> =
+        Outcome.Err(RustError.Unsupported("profile"))
 
     suspend fun reuploadMedia(
         chat: String,
@@ -198,8 +202,9 @@ interface WaRemote {
 
     suspend fun askHistory(chat: String): Outcome<String> = Outcome.Err(RustError.Unsupported("history"))
 
-    suspend fun searchGateway(req: dev.rosty.core.model.wa.GatewaySearchBody): Outcome<dev.rosty.core.model.wa.GatewayHits> =
-        Outcome.Err(RustError.Unsupported("search"))
+    suspend fun searchGateway(
+        req: dev.rosty.core.model.wa.GatewaySearchBody,
+    ): Outcome<dev.rosty.core.model.wa.GatewayHits> = Outcome.Err(RustError.Unsupported("search"))
 }
 
 /**
@@ -460,7 +465,10 @@ class GatewayWaRemote(
         value: String,
     ): Outcome<Unit> = call { it.setPrivacy(category, value).map { } }
 
-    override suspend fun setProfile(change: dev.rosty.core.model.wa.ProfileChange): Outcome<Unit> = call { it.setProfile(change).map { } }
+    override suspend fun setProfile(change: dev.rosty.core.model.wa.ProfileChange): Outcome<Unit> =
+        call {
+            it.setProfile(change).map { }
+        }
 
     override suspend fun reuploadMedia(
         chat: String,

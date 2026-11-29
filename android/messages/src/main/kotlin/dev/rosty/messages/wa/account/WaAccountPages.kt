@@ -70,8 +70,14 @@ fun privacyRows(
     page: PrivacyPage?,
 ) = page
     ?.rows
-    ?.map { PrivacyRowUi(it.category, privacyTitle(res, it.category), privacyValue(res, it.category, it.value), it.locked) }
-    .orEmpty()
+    ?.map {
+        PrivacyRowUi(
+            it.category,
+            privacyTitle(res, it.category),
+            privacyValue(res, it.category, it.value),
+            it.locked,
+        )
+    }.orEmpty()
     .toImmutableList()
 
 /** The audience in words. */
@@ -81,9 +87,19 @@ fun audienceLabel(
     count: Int,
 ): String =
     when (mode) {
-        "except" -> res.getString(R.string.wa_status_except) + " " + res.getQuantityString(R.plurals.wa_status_people, count, count)
-        "only" -> res.getString(R.string.wa_status_only) + " " + res.getQuantityString(R.plurals.wa_status_people, count, count)
-        else -> res.getString(R.string.wa_status_contacts)
+        "except" -> {
+            res.getString(R.string.wa_status_except) + " " +
+                res.getQuantityString(R.plurals.wa_status_people, count, count)
+        }
+
+        "only" -> {
+            res.getString(R.string.wa_status_only) + " " +
+                res.getQuantityString(R.plurals.wa_status_people, count, count)
+        }
+
+        else -> {
+            res.getString(R.string.wa_status_contacts)
+        }
     }
 
 /** One blocked person in words: the name by the rule, the readable number when it has one. */
@@ -117,7 +133,10 @@ fun OverlayController.confirmBlock(
                 res.getString(if (block) R.string.wa_block_confirm else R.string.wa_unblock_confirm, name),
             actions =
                 persistentListOf(
-                    ActionSheetAction(res.getString(if (block) R.string.wa_block else R.string.wa_unblock), destructive = block) {
+                    ActionSheetAction(
+                        res.getString(if (block) R.string.wa_block else R.string.wa_unblock),
+                        destructive = block,
+                    ) {
                         container.scope.launch {
                             val ok = container.waAccount.setBlocked(jid, alt, block)
                             if (!ok) controller.showToast(res.getString(R.string.wa_block_failed))
@@ -138,11 +157,19 @@ fun WaBlockedPage(
 ) {
     val res = LocalResources.current
     val overlays = LocalOverlay.current
-    var rows by remember { mutableStateOf<kotlinx.collections.immutable.ImmutableList<BlockedRowUi>>(persistentListOf()) }
+    var rows by remember {
+        mutableStateOf<kotlinx.collections.immutable.ImmutableList<BlockedRowUi>>(
+            persistentListOf(),
+        )
+    }
     var refreshing by remember { mutableStateOf(true) }
     var revision by remember { mutableStateOf(0) }
     LaunchedEffect(revision) {
-        rows = container.waAccount.storedBlocked().map { blockedRow(container, it) }.toImmutableList()
+        rows =
+            container.waAccount
+                .storedBlocked()
+                .map { blockedRow(container, it) }
+                .toImmutableList()
         if (revision == 0) {
             container.waAccount.refreshBlocked()?.let { list ->
                 rows = list.map { blockedRow(container, it) }.toImmutableList()
@@ -181,7 +208,12 @@ fun WaPrivacyPage(
         seesLastSeen = page?.seesLastSeen ?: true,
         loading = loading,
         onPick = { row ->
-            val choices = page?.rows?.firstOrNull { it.category == row.category }?.choices.orEmpty()
+            val choices =
+                page
+                    ?.rows
+                    ?.firstOrNull { it.category == row.category }
+                    ?.choices
+                    .orEmpty()
             overlays.present(
                 ActionSheetEntry(
                     title = row.title,
@@ -191,7 +223,14 @@ fun WaPrivacyPage(
                                 ActionSheetAction(privacyValue(res, row.category, value)) {
                                     scope.launch {
                                         val next = container.waAccount.setPrivacy(row.category, value)
-                                        if (next == null) overlays.showToast(res.getString(R.string.wa_privacy_failed)) else page = next
+                                        if (next ==
+                                            null
+                                        ) {
+                                            overlays.showToast(res.getString(R.string.wa_privacy_failed))
+                                        } else {
+                                            page =
+                                                next
+                                        }
                                     }
                                 }
                             }.toImmutableList(),
@@ -216,7 +255,12 @@ fun OverlayController.presentAudience(
     val controller = this
     present(
         SheetEntry(res.getString(R.string.wa_status_audience), persistentListOf(Detent.Medium)) {
-            var current by remember { mutableStateOf(dev.rosty.core.model.wa.Audience()) }
+            var current by remember {
+                mutableStateOf(
+                    dev.rosty.core.model.wa
+                        .Audience(),
+                )
+            }
             LaunchedEffect(Unit) { current = container.waAccount.audience() }
             AudienceContent(
                 AudienceModes
@@ -224,9 +268,10 @@ fun OverlayController.presentAudience(
                         AudienceChoiceUi(
                             mode = mode,
                             title = audienceTitle(res, mode),
-                            detail = current.jids.size.takeIf { current.mode == mode && mode != "contacts" }?.let {
-                                res.getQuantityString(R.plurals.wa_status_people, it, it)
-                            },
+                            detail =
+                                current.jids.size.takeIf { current.mode == mode && mode != "contacts" }?.let {
+                                    res.getQuantityString(R.plurals.wa_status_people, it, it)
+                                },
                             selected = current.mode == mode,
                         )
                     }.toImmutableList(),
@@ -234,7 +279,8 @@ fun OverlayController.presentAudience(
                     container.scope.launch {
                         val wanted =
                             if (choice.mode == "contacts") {
-                                dev.rosty.core.model.wa.Audience()
+                                dev.rosty.core.model.wa
+                                    .Audience()
                             } else {
                                 current.copy(mode = choice.mode)
                             }
@@ -315,7 +361,12 @@ fun WaProfilePage(
             }
         },
         onAbout = {
-            overlays.presentText(res, res.getString(R.string.wa_profile_about), state.about.orEmpty(), ABOUT_LINES) { text ->
+            overlays.presentText(
+                res,
+                res.getString(R.string.wa_profile_about),
+                state.about.orEmpty(),
+                ABOUT_LINES,
+            ) { text ->
                 save(ProfileChange("about", about = text)) { it.copy(about = text) }
             }
         },

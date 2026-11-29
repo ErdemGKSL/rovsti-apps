@@ -79,7 +79,9 @@ class WaDownloads(
      * E6-WA R7: one step of Rust's expired-media machine (`wa.media_retry_step`); null: an expired link is simply
      * gone, as before.
      */
-    private val retryStep: (suspend (dev.rosty.core.model.wa.MediaRetryStepRequest) -> dev.rosty.core.model.wa.MediaRetryStepAnswer?)? = null,
+    private val retryStep: (
+        suspend (dev.rosty.core.model.wa.MediaRetryStepRequest) -> dev.rosty.core.model.wa.MediaRetryStepAnswer?
+    )? = null,
 ) {
     private val retryState = MutableStateFlow<Map<String, String>>(emptyMap())
 
@@ -324,22 +326,39 @@ class WaDownloads(
         failed: Outcome<BytesAnswer>,
     ): Outcome<BytesAnswer> {
         val step = retryStep ?: return failed
-        var retry = dev.rosty.core.model.wa.MediaRetry()
+        var retry =
+            dev.rosty.core.model.wa
+                .MediaRetry()
 
         suspend fun next(event: dev.rosty.core.model.wa.MediaRetryEvent): String? {
-            val answer = step(dev.rosty.core.model.wa.MediaRetryStepRequest(retry, event)) ?: return null
+            val answer =
+                step(
+                    dev.rosty.core.model.wa
+                        .MediaRetryStepRequest(retry, event),
+                ) ?: return null
             retry = answer.retry
             retryState.update { it + (item.id to answer.retry.phase) }
             return answer.effect
         }
-        var effect = next(dev.rosty.core.model.wa.MediaRetryEvent("download_failed", expired = true, nowMs = now()))
+        var effect =
+            next(
+                dev.rosty.core.model.wa
+                    .MediaRetryEvent("download_failed", expired = true, nowMs = now()),
+            )
         while (effect == "ask_reupload") {
             val state =
                 when (val asked = remote.reuploadMedia(item.chat, item.id)) {
                     is Outcome.Ok -> asked.value
                     is Outcome.Err -> if (asked.error is RustError.NotFound) "not_found" else "failed"
                 }
-            effect = next(dev.rosty.core.model.wa.MediaRetryEvent("answered", answer = state.takeIf { it in ANSWERS } ?: "failed"))
+            effect =
+                next(
+                    dev.rosty.core.model.wa.MediaRetryEvent(
+                        "answered",
+                        answer =
+                            state.takeIf { it in ANSWERS } ?: "failed",
+                    ),
+                )
             if (effect == "download") {
                 val again = remote.media(item.id)
                 if (again is Outcome.Ok) {
@@ -347,7 +366,14 @@ class WaDownloads(
                     return again
                 }
                 val stillExpired = (again as? Outcome.Err)?.error?.reason == "media_expired"
-                effect = next(dev.rosty.core.model.wa.MediaRetryEvent("download_failed", expired = stillExpired, nowMs = now()))
+                effect =
+                    next(
+                        dev.rosty.core.model.wa.MediaRetryEvent(
+                            "download_failed",
+                            expired = stillExpired,
+                            nowMs = now(),
+                        ),
+                    )
             }
         }
         return failed

@@ -22,12 +22,41 @@ class PhoneHistoryTest {
         val e = req.event
         c =
             when (e?.type) {
-                "asked" -> c.copy(askedMs = e.nowMs, silent = false)
-                "no_anchor" -> c.copy(askedMs = null, phoneStart = true)
-                "answered" -> if (e.older == 0) c.copy(askedMs = null, phoneStart = true) else c.copy(askedMs = null, storeDone = false)
-                "tick" -> if (c.askedMs != null && (e.nowMs ?: 0) - (c.askedMs ?: 0) >= TIMEOUT) c.copy(askedMs = null, silent = true) else c
-                "retry" -> c.copy(silent = false)
-                else -> c
+                "asked" -> {
+                    c.copy(askedMs = e.nowMs, silent = false)
+                }
+
+                "no_anchor" -> {
+                    c.copy(askedMs = null, phoneStart = true)
+                }
+
+                "answered" -> {
+                    if (e.older ==
+                        0
+                    ) {
+                        c.copy(askedMs = null, phoneStart = true)
+                    } else {
+                        c.copy(askedMs = null, storeDone = false)
+                    }
+                }
+
+                "tick" -> {
+                    if (c.askedMs != null &&
+                        (e.nowMs ?: 0) - (c.askedMs ?: 0) >= TIMEOUT
+                    ) {
+                        c.copy(askedMs = null, silent = true)
+                    } else {
+                        c
+                    }
+                }
+
+                "retry" -> {
+                    c.copy(silent = false)
+                }
+
+                else -> {
+                    c
+                }
             }
         val next =
             when {

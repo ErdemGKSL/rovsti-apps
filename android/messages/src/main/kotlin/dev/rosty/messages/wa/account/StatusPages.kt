@@ -28,6 +28,7 @@ import dev.rosty.messages.MessagesContainer
 import dev.rosty.messages.R
 import dev.rosty.messages.theme.AccountMetrics
 import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -45,10 +46,11 @@ fun OverlayController.presentStatusComposer(
     val controller = this
     val field = TextFieldState()
     present(
-        SheetEntry(res.getString(R.string.wa_status_new_update), kotlinx.collections.immutable.persistentListOf(Detent.Large)) {
+        SheetEntry(res.getString(R.string.wa_status_new_update), persistentListOf(Detent.Large)) {
             val context = LocalContext.current
             var state by remember {
-                mutableStateOf(StatusComposerUi(AccountMetrics.STATUS_BACKGROUNDS.first(), AccountMetrics.STATUS_BACKGROUNDS, ""))
+                val colors = AccountMetrics.STATUS_BACKGROUNDS
+                mutableStateOf(StatusComposerUi(colors.first(), colors, ""))
             }
             LaunchedEffect(Unit) {
                 val audience = container.waAccount.audience()
@@ -60,7 +62,8 @@ fun OverlayController.presentStatusComposer(
                 container.scope.launch {
                     val id = container.waAccount.post(update)
                     state = state.copy(posting = false)
-                    controller.showToast(res.getString(if (id != null) R.string.wa_status_posted else R.string.wa_status_post_failed))
+                    val note = if (id != null) R.string.wa_status_posted else R.string.wa_status_post_failed
+                    controller.showToast(res.getString(note))
                     if (id != null) {
                         controller.dismissAll()
                         posted()
@@ -128,7 +131,8 @@ private suspend fun mediaUpdate(
                     MediaMetadataRetriever().run {
                         try {
                             setDataSource(context, uri)
-                            extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()?.let { (it / MS_PER_S).toInt() }
+                            val ms = extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()
+                            ms?.let { (it / MS_PER_S).toInt() }
                         } finally {
                             release()
                         }
@@ -156,14 +160,16 @@ fun OverlayController.presentStatusReply(
     val field = TextFieldState()
     var entry: SheetEntry? = null
     entry =
-        SheetEntry(res.getString(R.string.wa_status_reply), kotlinx.collections.immutable.persistentListOf(Detent.Medium)) {
-            AccountTextContent(field, res.getString(R.string.wa_status_reply_hint), res.getString(R.string.wa_status_reply), REPLY_LINES, onDone = {
+        SheetEntry(res.getString(R.string.wa_status_reply), persistentListOf(Detent.Medium)) {
+            val hint = res.getString(R.string.wa_status_reply_hint)
+            AccountTextContent(field, hint, res.getString(R.string.wa_status_reply), REPLY_LINES, onDone = {
                 val text = field.text.toString().trim()
                 if (text.isNotEmpty()) {
                     entry?.let(controller::dismiss)
                     container.scope.launch {
                         val sent = container.waRemote.replyStatus(item.id, text) is dev.rosty.core.Outcome.Ok
-                        controller.showToast(res.getString(if (sent) R.string.wa_status_reply_sent else R.string.wa_status_reply_failed))
+                        val note = if (sent) R.string.wa_status_reply_sent else R.string.wa_status_reply_failed
+                        controller.showToast(res.getString(note))
                     }
                 }
             })
@@ -179,15 +185,20 @@ fun OverlayController.presentStatusViewers(
     ago: (Long) -> String,
 ) {
     present(
-        SheetEntry(res.getString(R.string.wa_status_viewers_title), kotlinx.collections.immutable.persistentListOf(Detent.Medium, Detent.Large)) {
+        SheetEntry(res.getString(R.string.wa_status_viewers_title), persistentListOf(Detent.Medium, Detent.Large)) {
             var rows by remember { mutableStateOf<ImmutableList<ViewerRowUi>?>(null) }
             LaunchedEffect(item.id) {
-                val viewers = container.waRemote.statusViewers(item.id).getOrNull().orEmpty()
+                val viewers =
+                    container.waRemote
+                        .statusViewers(item.id)
+                        .getOrNull()
+                        .orEmpty()
                 rows =
                     viewers
                         .sortedByDescending { it.viewedMs }
-                        .map { ViewerRowUi(it.jid, container.names.sender(it.jid, null), ago(it.viewedMs)) }
-                        .toImmutableList()
+                        .map { viewer ->
+                            ViewerRowUi(viewer.jid, container.names.sender(viewer.jid, null), ago(viewer.viewedMs))
+                        }.toImmutableList()
             }
             StatusViewersContent(rows)
         },
@@ -206,11 +217,12 @@ fun OverlayController.confirmStatusDelete(
         ActionSheetEntry(
             message = res.getString(R.string.wa_status_delete_confirm),
             actions =
-                kotlinx.collections.immutable.persistentListOf(
+                persistentListOf(
                     ActionSheetAction(res.getString(R.string.wa_status_delete), destructive = true) {
                         container.scope.launch {
                             val ok = container.waRemote.revokeStatus(item.id) is dev.rosty.core.Outcome.Ok
-                            controller.showToast(res.getString(if (ok) R.string.wa_status_deleted else R.string.wa_status_delete_failed))
+                            val note = if (ok) R.string.wa_status_deleted else R.string.wa_status_delete_failed
+                            controller.showToast(res.getString(note))
                             if (ok) deleted()
                         }
                     },

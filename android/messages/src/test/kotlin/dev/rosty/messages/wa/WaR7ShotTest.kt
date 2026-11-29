@@ -28,9 +28,9 @@ import dev.rosty.design.theme.RostyTheme
 import dev.rosty.messages.R
 import dev.rosty.messages.conversation.BubbleMedia
 import dev.rosty.messages.conversation.BubbleMediaKind
-import dev.rosty.messages.conversation.ConversationItem
 import dev.rosty.messages.conversation.ComposerMode
 import dev.rosty.messages.conversation.ConversationActions
+import dev.rosty.messages.conversation.ConversationItem
 import dev.rosty.messages.conversation.ConversationSample
 import dev.rosty.messages.conversation.ConversationScreen
 import dev.rosty.messages.conversation.ConversationUi
@@ -173,7 +173,12 @@ class WaR7ShotTest : ShotTest() {
                     mine = false,
                     items =
                         persistentListOf(
-                            item("v1", StatusKind.Video, "Sahilde akşam", media = StatusMedia("video/mp4", 1_000, seconds = 14, thumbnail = true)),
+                            item(
+                                "v1",
+                                StatusKind.Video,
+                                "Sahilde akşam",
+                                media = StatusMedia("video/mp4", 1_000, seconds = 14, thumbnail = true),
+                            ),
                         ),
                     time = "20 min ago",
                 ),
@@ -189,7 +194,10 @@ class WaR7ShotTest : ShotTest() {
                     res.getString(R.string.wa_status_my),
                     RowAvatar(colorKey = "me"),
                     mine = true,
-                    items = persistentListOf(item("m1", StatusKind.Text, "Cumartesi pazarda görüşürüz!", fromMe = true, views = 3)),
+                    items =
+                        persistentListOf(
+                            item("m1", StatusKind.Text, "Cumartesi pazarda görüşürüz!", fromMe = true, views = 3),
+                        ),
                     time = "20 min ago",
                 ),
             )
@@ -350,18 +358,18 @@ class WaR7ShotTest : ShotTest() {
                                     if (bubble != null && bubble.media.isNotEmpty()) {
                                         ConversationItem.Bubble(
                                             bubble.copy(
-                                            media =
-                                                persistentListOf(
-                                                    BubbleMedia(
-                                                        null,
-                                                        "Photo",
-                                                        isImage = true,
-                                                        aspect = 4f / 3f,
-                                                        kind = BubbleMediaKind.Picture,
-                                                        detail = res.getString(R.string.wa_media_asking),
-                                                        busy = true,
+                                                media =
+                                                    persistentListOf(
+                                                        BubbleMedia(
+                                                            null,
+                                                            "Photo",
+                                                            isImage = true,
+                                                            aspect = 4f / 3f,
+                                                            kind = BubbleMediaKind.Picture,
+                                                            detail = res.getString(R.string.wa_media_asking),
+                                                            busy = true,
+                                                        ),
                                                     ),
-                                                ),
                                             ),
                                         )
                                     } else {
@@ -394,7 +402,11 @@ class WaR7ShotTest : ShotTest() {
     @Test fun aBlockedPersonsComposer() =
         snap(
             "wa-r7-blocked-composer",
-            thread(sample().copy(composer = ComposerMode.ReadOnly(res.getString(R.string.wa_blocked_composer), tappable = true))),
+            thread(
+                sample().copy(
+                    composer = ComposerMode.ReadOnly(res.getString(R.string.wa_blocked_composer), tappable = true),
+                ),
+            ),
         )
 
     @Test fun findInAThread() =
@@ -408,6 +420,7 @@ class WaR7ShotTest : ShotTest() {
     @Test fun messageResultsWithTheGatewayOffer() =
         snap("wa-r7-search-results") {
             val strings = rememberInboxStrings()
+
             fun hit(
                 key: String,
                 title: String,
@@ -421,14 +434,21 @@ class WaR7ShotTest : ShotTest() {
                 snippet = snippet,
                 highlightStart = snippet.indexOf(term),
                 highlightEnd = snippet.indexOf(term) + term.length,
-                route = dev.rosty.messages.MessagesRoute.WaThread(ADA),
+                route =
+                    dev.rosty.messages.MessagesRoute
+                        .WaThread(ADA),
             )
             LazyColumn(Modifier.fillMaxSize().background(RostyTheme.colors.page).statusBarsPadding()) {
                 messagesSection(
                     MessagesSectionUi(
                         persistentListOf(
                             hit("wa:a/1", "Ada Lovelace", "Biletleri ben getiririm, istasyonda buluşalım", "Biletleri"),
-                            hit("wa:g/2", "Mahalle Dayanışma", "…cumartesi için bilet 🎟️ ayırdım, kim geliyor?", "bilet"),
+                            hit(
+                                "wa:g/2",
+                                "Mahalle Dayanışma",
+                                "…cumartesi için bilet 🎟️ ayırdım, kim geliyor?",
+                                "bilet",
+                            ),
                             hit("wa:b/3", "Ben", "The ticket office opens at nine", "ticket"),
                         ),
                         count = 3,

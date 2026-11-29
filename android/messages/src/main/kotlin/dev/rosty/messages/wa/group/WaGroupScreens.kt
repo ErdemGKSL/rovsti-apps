@@ -428,7 +428,12 @@ fun GroupResultsContent(
 ) {
     // docs/design/layout.md, Sheets: content starts 16 dp (Spacing.l) below the grabber area.
     Column(
-        modifier.fillMaxWidth().padding(top = Spacing.l).verticalScroll(rememberScrollState()).testTag(GroupTags.Results),
+        modifier
+            .fillMaxWidth()
+            .padding(
+                top = Spacing.l,
+            ).verticalScroll(rememberScrollState())
+            .testTag(GroupTags.Results),
     ) {
         done?.let {
             RostyText(
@@ -612,7 +617,12 @@ fun GroupTextContent(
     modifier: Modifier = Modifier,
 ) {
     Column(
-        modifier.fillMaxWidth().padding(start = Spacing.gutter, top = Spacing.l, end = Spacing.gutter, bottom = Spacing.l),
+        modifier.fillMaxWidth().padding(
+            start = Spacing.gutter,
+            top = Spacing.l,
+            end = Spacing.gutter,
+            bottom = Spacing.l,
+        ),
         verticalArrangement = Arrangement.spacedBy(Spacing.m),
     ) {
         GlassTextField(field, hint, Modifier.fillMaxWidth(), maxLines = lines)
@@ -724,7 +734,12 @@ fun GroupRequestsContent(
 ) {
     val reject = stringResource(R.string.wa_group_reject)
     Column(
-        modifier.fillMaxWidth().padding(top = Spacing.l).verticalScroll(rememberScrollState()).padding(bottom = Spacing.l),
+        modifier
+            .fillMaxWidth()
+            .padding(
+                top = Spacing.l,
+            ).verticalScroll(rememberScrollState())
+            .padding(bottom = Spacing.l),
     ) {
         if (rows != null && rows.isEmpty()) {
             RostyText(

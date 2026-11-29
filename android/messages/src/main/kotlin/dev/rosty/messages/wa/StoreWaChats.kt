@@ -102,16 +102,26 @@ class StoreWaChats(
         val session = offline.session.value ?: return null
         val page = session.store.search(query, limit = INDEXED_HITS).getOrNull() ?: return null
         if (page.indexing) return null
-        return candidatesOf(session, page.hits.map { Hit(it.chat, it.id, it.ts, it.fromMe, it.sender, it.senderName, it.snippet.text) })
+        return candidatesOf(
+            session,
+            page.hits.map {
+                Hit(it.chat, it.id, it.ts, it.fromMe, it.sender, it.senderName, it.snippet.text)
+            },
+        )
     }
 
     override suspend fun searchGateway(query: String): List<SearchCandidate>? {
         val session = offline.session.value ?: return null
         val found =
             remote
-                .searchGateway(dev.rosty.core.model.wa.GatewaySearchBody(query, limit = INDEXED_HITS))
-                .getOrNull() ?: return null
-        return candidatesOf(session, found.hits.map { Hit(it.chat, it.id, it.ts, it.fromMe, it.sender, null, it.snippet.text) })
+                .searchGateway(
+                    dev.rosty.core.model.wa
+                        .GatewaySearchBody(query, limit = INDEXED_HITS),
+                ).getOrNull() ?: return null
+        return candidatesOf(
+            session,
+            found.hits.map { Hit(it.chat, it.id, it.ts, it.fromMe, it.sender, null, it.snippet.text) },
+        )
     }
 
     private class Hit(

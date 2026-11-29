@@ -182,7 +182,9 @@ fun PrivacyScreen(
                     row {
                         ListRow(
                             title =
-                                stringResource(if (loading) R.string.conversation_loading else R.string.wa_privacy_offline),
+                                stringResource(
+                                    if (loading) R.string.conversation_loading else R.string.wa_privacy_offline,
+                                ),
                         )
                     }
                 }
@@ -261,7 +263,11 @@ fun ProfileScreen(
                     size = AccountMetrics.ProfileAvatar,
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
-                    CapsuleButton(stringResource(R.string.wa_profile_photo_set), onClick = onPhoto, enabled = !state.busy)
+                    CapsuleButton(
+                        stringResource(R.string.wa_profile_photo_set),
+                        onClick = onPhoto,
+                        enabled = !state.busy,
+                    )
                     CapsuleButton(
                         stringResource(R.string.wa_profile_photo_remove),
                         onClick = onRemovePhoto,
@@ -314,7 +320,12 @@ fun AccountTextContent(
 ) {
     // docs/design/layout.md, Sheets: content starts 16 dp (Spacing.l) below the grabber area.
     Column(
-        modifier.fillMaxWidth().padding(start = Spacing.gutter, top = Spacing.l, end = Spacing.gutter, bottom = Spacing.l),
+        modifier.fillMaxWidth().padding(
+            start = Spacing.gutter,
+            top = Spacing.l,
+            end = Spacing.gutter,
+            bottom = Spacing.l,
+        ),
         verticalArrangement = Arrangement.spacedBy(Spacing.m),
     ) {
         GlassTextField(field, hint, Modifier.fillMaxWidth(), maxLines = lines)
@@ -468,7 +479,10 @@ fun StatusViewersContent(
     modifier: Modifier = Modifier,
 ) {
     Column(
-        modifier.fillMaxWidth().padding(top = Spacing.l, bottom = Spacing.l).verticalScroll(rememberScrollState())
+        modifier
+            .fillMaxWidth()
+            .padding(top = Spacing.l, bottom = Spacing.l)
+            .verticalScroll(rememberScrollState())
             .testTag(AccountTags.Viewers),
     ) {
         RostyText(
@@ -515,7 +529,12 @@ fun HistoryTopRow(
             else -> return
         }
     Column(
-        modifier.fillMaxWidth().padding(horizontal = Spacing.gutter, vertical = Spacing.m).testTag(AccountTags.HistoryRow),
+        modifier
+            .fillMaxWidth()
+            .padding(
+                horizontal = Spacing.gutter,
+                vertical = Spacing.m,
+            ).testTag(AccountTags.HistoryRow),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(Spacing.s),
     ) {
@@ -580,7 +599,10 @@ fun GatewaySearchRow(
     onSearch: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Box(modifier.fillMaxWidth().padding(Spacing.m).testTag(AccountTags.GatewaySearch), contentAlignment = Alignment.Center) {
+    Box(
+        modifier.fillMaxWidth().padding(Spacing.m).testTag(AccountTags.GatewaySearch),
+        contentAlignment = Alignment.Center,
+    ) {
         CapsuleButton(
             stringResource(if (loading) R.string.conversation_loading else R.string.wa_search_gateway),
             onClick = onSearch,

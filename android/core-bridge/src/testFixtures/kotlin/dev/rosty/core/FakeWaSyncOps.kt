@@ -1919,7 +1919,16 @@ class FakeWaSyncOps(
                             m.fromMe,
                             m.sender,
                             m.senderName,
-                            dev.rosty.core.model.wa.Snippet(text, if (at >= 0) listOf(listOf(at, at + terms.first().length)) else emptyList()),
+                            dev.rosty.core.model.wa.Snippet(
+                                text,
+                                if (at >=
+                                    0
+                                ) {
+                                    listOf(listOf(at, at + terms.first().length))
+                                } else {
+                                    emptyList()
+                                },
+                            ),
                         )
                     },
                     more = hits.size > page.size,
@@ -1927,41 +1936,80 @@ class FakeWaSyncOps(
             )
         }
 
-    override suspend fun searchIndexStep(req: dev.rosty.core.model.wa.WaSyncIndexStepRequest) = ok(dev.rosty.core.model.wa.WaSyncIndexStep(HANDLE, 0, true))
+    override suspend fun searchIndexStep(req: dev.rosty.core.model.wa.WaSyncIndexStepRequest) =
+        ok(
+            dev.rosty.core.model.wa
+                .WaSyncIndexStep(HANDLE, 0, true),
+        )
 
     override suspend fun blockedStore(req: dev.rosty.core.model.wa.WaSyncBlockedStoreRequest) =
         synchronized(lock) {
             blocked.clear()
             blocked += req.blocked
-            ok(dev.rosty.core.model.wa.WaSyncBlocked(HANDLE, blocked.toList()))
+            ok(
+                dev.rosty.core.model.wa
+                    .WaSyncBlocked(HANDLE, blocked.toList()),
+            )
         }
 
     override suspend fun blockedSet(req: dev.rosty.core.model.wa.WaSyncBlockedSetRequest) =
         synchronized(lock) {
             blocked.removeAll { it.jid == req.jid || it.jidAlt == req.jid || (req.alt != null && it.jid == req.alt) }
-            if (req.block) blocked.add(0, dev.rosty.core.model.wa.BlockedContact(req.jid, req.alt, req.nowMs))
-            ok(dev.rosty.core.model.wa.WaSyncBlocked(HANDLE, blocked.toList()))
+            if (req.block) {
+                blocked.add(
+                    0,
+                    dev.rosty.core.model.wa
+                        .BlockedContact(req.jid, req.alt, req.nowMs),
+                )
+            }
+            ok(
+                dev.rosty.core.model.wa
+                    .WaSyncBlocked(HANDLE, blocked.toList()),
+            )
         }
 
     override suspend fun blockedRead(req: dev.rosty.core.model.wa.WaSyncBlockedReadRequest) =
-        synchronized(lock) { ok(dev.rosty.core.model.wa.WaSyncBlocked(HANDLE, blocked.toList())) }
+        synchronized(lock) {
+            ok(
+                dev.rosty.core.model.wa
+                    .WaSyncBlocked(HANDLE, blocked.toList()),
+            )
+        }
 
     override suspend fun settingGet(req: dev.rosty.core.model.wa.WaSyncSettingGetRequest) =
-        synchronized(lock) { ok(dev.rosty.core.model.wa.WaSyncSetting(HANDLE, req.key, settings[req.key])) }
+        synchronized(lock) {
+            ok(
+                dev.rosty.core.model.wa
+                    .WaSyncSetting(HANDLE, req.key, settings[req.key]),
+            )
+        }
 
     override suspend fun settingSet(req: dev.rosty.core.model.wa.WaSyncSettingSetRequest) =
         synchronized(lock) {
             val value = req.value
             if (value == null) settings.remove(req.key) else settings[req.key] = value
-            ok(dev.rosty.core.model.wa.WaSyncSetting(HANDLE, req.key, settings[req.key]))
+            ok(
+                dev.rosty.core.model.wa
+                    .WaSyncSetting(HANDLE, req.key, settings[req.key]),
+            )
         }
 
     override suspend fun historyRead(req: dev.rosty.core.model.wa.WaSyncHistoryReadRequest) =
-        synchronized(lock) { ok(historyCursors[req.chat] ?: dev.rosty.core.model.wa.WaSyncHistoryRead(HANDLE)) }
+        synchronized(lock) {
+            ok(
+                historyCursors[req.chat] ?: dev.rosty.core.model.wa
+                    .WaSyncHistoryRead(HANDLE),
+            )
+        }
 
     override suspend fun historyAsked(req: dev.rosty.core.model.wa.WaSyncHistoryAskedRequest) =
         synchronized(lock) {
-            val next = (historyCursors[req.chat] ?: dev.rosty.core.model.wa.WaSyncHistoryRead(HANDLE)).copy(askMs = req.nowMs)
+            val next =
+                (
+                    historyCursors[req.chat] ?: dev.rosty.core.model.wa.WaSyncHistoryRead(
+                        HANDLE,
+                    )
+                ).copy(askMs = req.nowMs)
             historyCursors[req.chat] = next
             ok(next)
         }

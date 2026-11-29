@@ -41,8 +41,12 @@ class ComposeRequestTest {
         assertEquals(ComposeRequest.JoinInvite(link), ComposeRequest.fromIntent(view))
         val www = Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://www.chat.whatsapp.com/Abc"))
         assertEquals(ComposeRequest.JoinInvite("https://www.chat.whatsapp.com/Abc"), ComposeRequest.fromIntent(www))
-        assertNull(ComposeRequest.fromIntent(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://chat.whatsapp.com/"))))
-        assertNull(ComposeRequest.fromIntent(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://example.org/Abc"))))
+        assertNull(
+            ComposeRequest.fromIntent(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://chat.whatsapp.com/"))),
+        )
+        assertNull(
+            ComposeRequest.fromIntent(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://example.org/Abc"))),
+        )
         assertEquals(
             ComposeRequest.New(listOf("+100000000001"), null),
             ComposeRequest.fromIntent(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("sms:+100000000001"))),

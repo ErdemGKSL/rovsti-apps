@@ -41,7 +41,12 @@ interface AccountStore {
 class StoreAccount(
     private val store: () -> WaSyncStore?,
 ) : AccountStore {
-    override suspend fun blocked() = store()?.blockedRead()?.getOrNull()?.blocked.orEmpty()
+    override suspend fun blocked() =
+        store()
+            ?.blockedRead()
+            ?.getOrNull()
+            ?.blocked
+            .orEmpty()
 
     override suspend fun keepBlocked(list: List<BlockedContact>) {
         store()?.blockedStore(list)
@@ -167,11 +172,19 @@ class WaAccount(
     suspend fun visible(list: dev.rosty.core.model.wa.StatusList): dev.rosty.core.model.wa.StatusList {
         val blocked = store.blocked()
         if (blocked.isEmpty() || list.authors.isEmpty()) return list
-        val items = list.authors.flatMap { a -> a.items.map { dev.rosty.core.model.wa.VisibleItem(a.author, timestampMs = it.timestampMs) } }
+        val items =
+            list.authors.flatMap { a ->
+                a.items.map {
+                    dev.rosty.core.model.wa
+                        .VisibleItem(a.author, timestampMs = it.timestampMs)
+                }
+            }
         val shown =
             ops
-                .statusVisible(dev.rosty.core.model.wa.StatusVisibleRequest(items, blocked, now()))
-                .getOrNull()
+                .statusVisible(
+                    dev.rosty.core.model.wa
+                        .StatusVisibleRequest(items, blocked, now()),
+                ).getOrNull()
                 ?.shown
                 ?.takeIf { it.size == items.size } ?: return list
         var at = 0
@@ -192,6 +205,7 @@ class WaAccount(
     private fun same(
         a: String?,
         b: String,
-    ) = a != null && dev.rosty.core.model.wa.WaIds
-        .same(a, b)
+    ) = a != null &&
+        dev.rosty.core.model.wa.WaIds
+            .same(a, b)
 }

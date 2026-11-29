@@ -198,13 +198,17 @@ pub(super) fn wipe_account(conn: &Connection, wipe: &Wipe) -> Result<Vec<String>
          DELETE FROM alias;
          DELETE FROM merge_log;
          DELETE FROM groups;
-         DELETE FROM group_members;",
+         DELETE FROM group_members;
+         DELETE FROM message_fts_rows;
+         INSERT INTO message_fts (message_fts) VALUES ('delete-all');
+         DELETE FROM blocked;
+         DELETE FROM account_settings;",
     )?;
     if !wipe.keep_outbox {
         conn.execute("DELETE FROM outbox", [])?;
     }
     conn.execute(
-        "UPDATE sync_state SET needs_resync = 1, chats_synced_ms = NULL, identity_backfill = NULL,
+        "UPDATE sync_state SET needs_resync = 1, chats_synced_ms = NULL, identity_backfill = NULL, fts_state = 'done',
             identity_cursor = NULL, own_pn = NULL, own_lid = NULL, history_json = NULL, account_epoch = ?1,
             account_sweep = ?2,
             merge_cursor = COALESCE((SELECT seq FROM sqlite_sequence WHERE name = 'merge_log'), 0)

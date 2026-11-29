@@ -5,7 +5,7 @@ use rusqlite::Connection;
 use super::{Error, Result};
 
 /// The schema version this build writes.
-pub const SCHEMA_VERSION: u32 = 8;
+pub const SCHEMA_VERSION: u32 = 9;
 
 /// v1: the instance row, chats, the per-chat cursor and messages.
 const V1: &str = "
@@ -287,7 +287,80 @@ CREATE TABLE group_members (
 ) WITHOUT ROWID;
 ";
 
-const MIGRATIONS: [&str; SCHEMA_VERSION as usize] = [V1, V2, V3, V4, V5, V6, V7, V8];
+/// v9: the account and history (E6-WA R7).
+///
+/// `message_fts` is an FTS5 index of the folded text of every message (texts and captions; `rosty_fold()`, the
+/// Turkish-aware fold of `rosty_core::wa_account::search`, registered on every connection), contentless so the
+/// text is stored once, in `messages`; `message_fts_rows` gives each indexed message the rowid FTS5 needs. Triggers
+/// keep it in step with every insert, edit, delete for everyone, rekey and delete in the same transaction. Rows
+/// stored before v9 are indexed in batches afterwards (`sync_state.fts_state`: NULL before it began, a JSON cursor
+/// while it runs, `done`), so the migration itself stays quick. `blocked`: the blocklist as the gateway last
+/// answered. `account_settings`: small account values (privacy as read, the status audience). `chat_sync`:
+/// `phone_start` (my phone answered with nothing older) and `ask_ms` (when it was last asked). Only additions.
+const V9: &str = "
+CREATE TABLE message_fts_rows (
+    rowid INTEGER PRIMARY KEY,
+    chat TEXT NOT NULL,
+    id TEXT NOT NULL,
+    UNIQUE (chat, id)
+);
+CREATE VIRTUAL TABLE message_fts USING fts5(
+    body, content = '', contentless_delete = 1, tokenize = 'unicode61 remove_diacritics 0'
+);
+CREATE TRIGGER message_fts_insert AFTER INSERT ON messages BEGIN
+    DELETE FROM message_fts WHERE rowid = (SELECT rowid FROM message_fts_rows WHERE chat = NEW.chat AND id = NEW.id);
+    DELETE FROM message_fts_rows WHERE chat = NEW.chat AND id = NEW.id
+        AND (NEW.text IS NULL OR NEW.deleted != 0);
+    INSERT OR IGNORE INTO message_fts_rows (chat, id)
+        SELECT NEW.chat, NEW.id WHERE NEW.text IS NOT NULL AND NEW.deleted = 0;
+    INSERT INTO message_fts (rowid, body)
+        SELECT rowid, rosty_fold(NEW.text) FROM message_fts_rows
+        WHERE chat = NEW.chat AND id = NEW.id AND NEW.text IS NOT NULL AND NEW.deleted = 0;
+END;
+CREATE TRIGGER message_fts_update AFTER UPDATE OF text, deleted, chat, id ON messages BEGIN
+    DELETE FROM message_fts WHERE rowid = (SELECT rowid FROM message_fts_rows WHERE chat = OLD.chat AND id = OLD.id);
+    DELETE FROM message_fts_rows WHERE chat = OLD.chat AND id = OLD.id;
+    INSERT OR IGNORE INTO message_fts_rows (chat, id)
+        SELECT NEW.chat, NEW.id WHERE NEW.text IS NOT NULL AND NEW.deleted = 0;
+    INSERT INTO message_fts (rowid, body)
+        SELECT rowid, rosty_fold(NEW.text) FROM message_fts_rows
+        WHERE chat = NEW.chat AND id = NEW.id AND NEW.text IS NOT NULL AND NEW.deleted = 0;
+END;
+CREATE TRIGGER message_fts_delete AFTER DELETE ON messages BEGIN
+    DELETE FROM message_fts WHERE rowid = (SELECT rowid FROM message_fts_rows WHERE chat = OLD.chat AND id = OLD.id);
+    DELETE FROM message_fts_rows WHERE chat = OLD.chat AND id = OLD.id;
+END;
+ALTER TABLE sync_state ADD COLUMN fts_state TEXT;
+CREATE TABLE blocked (
+    jid TEXT PRIMARY KEY,
+    alt TEXT,
+    blocked_ms INTEGER
+) WITHOUT ROWID;
+CREATE TABLE account_settings (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+) WITHOUT ROWID;
+ALTER TABLE chat_sync ADD COLUMN phone_start INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE chat_sync ADD COLUMN ask_ms INTEGER;
+";
+
+const MIGRATIONS: [&str; SCHEMA_VERSION as usize] = [V1, V2, V3, V4, V5, V6, V7, V8, V9];
+
+/// Registers the SQL functions the schema's triggers call: `rosty_fold(text)`, the search fold. Every connection
+/// needs it before the first write.
+pub(super) fn register_functions(conn: &Connection) -> Result<()> {
+    use rusqlite::functions::FunctionFlags;
+    conn.create_scalar_function(
+        "rosty_fold",
+        1,
+        FunctionFlags::SQLITE_UTF8 | FunctionFlags::SQLITE_DETERMINISTIC,
+        |ctx| {
+            let text: Option<String> = ctx.get(0)?;
+            Ok(text.map(|t| rosty_core::wa_account::search::fold(&t)))
+        },
+    )?;
+    Ok(())
+}
 
 /// The version of the file.
 pub(super) fn version(conn: &Connection) -> Result<u32> {

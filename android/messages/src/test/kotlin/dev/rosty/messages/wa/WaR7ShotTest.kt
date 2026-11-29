@@ -77,6 +77,15 @@ class WaR7ShotTest : ShotTest() {
     private val options =
         RoborazziOptions(compareOptions = RoborazziOptions.CompareOptions(changeThreshold = CHANGE_THRESHOLD))
     private val res get() = RuntimeEnvironment.getApplication().resources
+
+    /** Files are drawn as they are on disk: the fake loader's hue follows the path, which changes run to run. */
+    override val imageProducer: (Any, Int, Int) -> android.graphics.Bitmap? = { data, w, h ->
+        if (data is java.io.File && data.exists()) {
+            android.graphics.BitmapFactory.decodeFile(data.path)
+        } else {
+            dev.rosty.testing.gradientImage(data, w, h)
+        }
+    }
     private val picture by lazy { ConversationSample.picture(RuntimeEnvironment.getApplication().cacheDir) }
 
     private fun snap(

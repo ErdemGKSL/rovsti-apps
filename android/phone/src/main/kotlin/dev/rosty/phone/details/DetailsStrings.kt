@@ -39,6 +39,7 @@ class DetailsStrings(
     val menuBlock: String = res.getString(R.string.details_menu_block)
     val sheetPerson: String = res.getString(R.string.details_sheet_person)
     val sheetNumber: String = res.getString(R.string.details_sheet_number)
+    val emergency: String = res.getString(R.string.emergency_number)
     val sheetCall: String = res.getString(R.string.details_sheet_call)
     val sheetQr: String = res.getString(R.string.details_sheet_qr)
     val qrCaption: String = res.getString(R.string.details_qr_caption)

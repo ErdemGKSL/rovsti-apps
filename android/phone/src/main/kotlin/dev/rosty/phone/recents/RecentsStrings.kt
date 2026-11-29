@@ -47,6 +47,7 @@ class RecentsStrings(
     val blockMessage: String = res.getString(R.string.recents_block_message)
     val blockAction: String = res.getString(R.string.recents_block_action)
     val undo: String = res.getString(R.string.recents_undo)
+    val emergency: String = res.getString(R.string.emergency_number)
 
     fun filter(filter: RecentsFilter): String =
         res.getString(

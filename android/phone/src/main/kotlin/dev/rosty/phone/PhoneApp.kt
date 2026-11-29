@@ -158,6 +158,7 @@ private fun rememberKeypadViewModel(container: PhoneContainer): KeypadViewModel 
                         e164 = container::e164,
                         whatsAppAvailable = { container.waLauncher.available.value },
                         placeWhatsApp = container.waLauncher::place,
+                        kindOf = container.callerIds::kind,
                     )
                 }
             }
@@ -596,7 +597,9 @@ fun PhoneApp(
 
     val incomingStrings = IncomingStrings.current()
     val incoming =
-        remember(container, incomingStrings) { container.incomingModel(container.scope, incomingStrings.unknown) }
+        remember(container, incomingStrings) {
+            container.incomingModel(container.scope, incomingStrings.unknown, incomingStrings.emergency)
+        }
     val incomingUi by incoming.state.collectAsState()
     DisposableEffect(container, incoming) {
         container.ringKey = incoming::onRingKey
@@ -618,7 +621,12 @@ fun PhoneApp(
     val inCallStrings = InCallStrings.current()
     val inCall =
         remember(container, incomingStrings, inCallStrings) {
-            container.inCallModel(container.scope, incomingStrings.unknown, inCallStrings.conference)
+            container.inCallModel(
+                container.scope,
+                incomingStrings.unknown,
+                inCallStrings.conference,
+                incomingStrings.emergency,
+            )
         }
     val inCallUi by inCall.state.collectAsState()
     val favoritesModel = rememberFavoritesViewModel(container)

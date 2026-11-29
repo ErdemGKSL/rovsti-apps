@@ -27,6 +27,7 @@ import android.telecom.VideoProfile
 import dev.rosty.core.Envelope
 import dev.rosty.core.log.RostyLog
 import dev.rosty.core.model.phone.CallSnapshot
+import dev.rosty.core.model.phone.NumberKind
 import dev.rosty.core.model.phone.WireCall
 import dev.rosty.design.time.RostyClock
 import dev.rosty.design.time.SystemRostyClock
@@ -88,6 +89,9 @@ object CallRegistry : CallsApi {
         var displayName: String? = null
         var displayNameAlt: String? = null
         var contactId: Long? = null
+
+        /** What the number is (X.4.3a): a short code or an emergency number is shown as dialled. */
+        var kind: NumberKind = NumberKind.Normal
 
         /** The number the name was last asked for (the handle can change: a redirect, a CNAP update). */
         var resolvedFor: String? = null
@@ -894,13 +898,16 @@ object CallRegistry : CallsApi {
         entry.resolvedFor = number
         lookupExecutor.execute {
             val named = nameOf(context, number)
+            val kind = kindOf(context, number)
             main.post {
                 if (entries[entry.id] !== entry || entry.resolvedFor != number) return@post
                 val changed =
-                    entry.displayName != named.name ||
+                    entry.kind != kind ||
+                        entry.displayName != named.name ||
                         entry.contactId != named.contactId ||
                         entry.numberText != named.text ||
                         (entry.photo == null) != (named.photo == null)
+                entry.kind = kind
                 entry.displayName = named.name
                 entry.displayNameAlt = null
                 entry.contactId = named.contactId
@@ -909,6 +916,23 @@ object CallRegistry : CallsApi {
                 if (changed) rebuild()
             }
         }
+    }
+
+    private fun kindOf(
+        context: Context,
+        number: String,
+    ): NumberKind =
+        try {
+            CallerLookup.of(context).kindOf(number)
+        } catch (e: RuntimeException) {
+            RostyLog.w("call", "number kind failed", e)
+            NumberKind.Normal
+        }
+
+    /** True once the lookup has found [raw] to be an emergency number (the notifications word it). */
+    private fun isEmergency(raw: String): Boolean {
+        val key = raw.trim()
+        return entries.values.any { it.resolvedFor == key && it.kind == NumberKind.Emergency }
     }
 
     private class Named(
@@ -1363,8 +1387,8 @@ object CallRegistry : CallsApi {
         updateKeyguardReceiver(calls.isNotEmpty())
         // The activity first: its lock-screen flags must be set before the full-screen intent fires.
         syncLiveCall(calls.isNotEmpty())
-        syncIncoming(IncomingCall.of(calls, SettingsMirror.values.hasReplies, ::readable))
-        syncOngoing(OngoingCall.of(calls, focus, ::readable))
+        syncIncoming(IncomingCall.of(calls, SettingsMirror.values.hasReplies, ::isEmergency, ::readable))
+        syncOngoing(OngoingCall.of(calls, focus, ::isEmergency, ::readable))
         syncProximity(calls, focus)
         publish(text)
     }

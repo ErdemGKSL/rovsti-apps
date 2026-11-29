@@ -19,9 +19,11 @@ data class IncomingCall(
     val canMessage: Boolean = false,
     /** The contact behind the caller: its photo is the notification's avatar (F39). */
     val contactId: Long? = null,
+    /** An emergency number: the notification says so under the number (X.4.3a). */
+    val emergency: Boolean = false,
 ) {
     /** The notification is re-posted only when this changes (the name resolves a moment after the call arrives). */
-    val key: String get() = "$callId|$title|$subtitle|$canMessage|$contactId"
+    val key: String get() = "$callId|$title|$subtitle|$canMessage|$contactId|$emergency"
 
     companion object {
         /**
@@ -31,6 +33,7 @@ data class IncomingCall(
         fun of(
             calls: List<CallInfo>,
             hasReplies: Boolean = false,
+            isEmergency: (String) -> Boolean = { false },
             format: (String) -> String = { it },
         ): IncomingCall? {
             val call = calls.firstOrNull { it.state == "ringing" } ?: return null
@@ -43,6 +46,7 @@ data class IncomingCall(
                 if (name != null) text else null,
                 hasReplies && number != null,
                 call.contactId.takeIf { name != null },
+                number != null && isEmergency(number),
             )
         }
 

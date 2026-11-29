@@ -15,6 +15,7 @@ import dev.rosty.core.model.phone.LocaleTime
 import dev.rosty.core.model.phone.NoteRemoveRequest
 import dev.rosty.core.model.phone.NoteRestoreRequest
 import dev.rosty.core.model.phone.NoteSetRequest
+import dev.rosty.core.model.phone.NumberKind
 import dev.rosty.core.ops.ChatOps
 import dev.rosty.core.ops.PhoneOps
 import dev.rosty.phone.data.PhoneStore
@@ -70,6 +71,8 @@ data class CallDetailsUi(
     val shareText: String = "",
     /** The name the call log cached at call time when the number's contact is now named otherwise (F29). */
     val savedAs: String? = null,
+    /** An emergency number: the header says "Emergency" under the number. */
+    val emergency: Boolean = false,
 )
 
 sealed interface CallDetailsAction {
@@ -185,6 +188,8 @@ class CallDetailsViewModel(
             .getOffset(clock()) / MS_PER_S
     },
     private val compute: CoroutineDispatcher = Dispatchers.Default,
+    /** What the call's number is (X.4.3a): a short code or an emergency number shows as dialled, never named. */
+    private val kindOf: suspend (String) -> NumberKind = { NumberKind.Normal },
 ) {
     private val effects = Channel<CallDetailsEffect>(Channel.BUFFERED)
     val effect = effects.receiveAsFlow()
@@ -225,10 +230,18 @@ class CallDetailsViewModel(
             } else {
                 null
             }
+        val kind = kindOf(line.number)
         val answer =
             (
                 ops.callDetails(
-                    CallDetailsRequest(line, line.number, sim, locale(), note.ifEmpty { null }, target.who),
+                    CallDetailsRequest(
+                        line,
+                        line.number,
+                        sim,
+                        locale(),
+                        note.ifEmpty { null },
+                        target.who.takeIf { kind == NumberKind.Normal },
+                    ),
                 ) as? Outcome.Ok
             )?.value ?: return shown.copy(note = note)
         val ui =
@@ -243,7 +256,8 @@ class CallDetailsViewModel(
                 deletable = logId() != null,
                 copyText = answer.copyText,
                 shareText = answer.shareText,
-                savedAs = savedAs(),
+                savedAs = savedAs().takeIf { kind == NumberKind.Normal },
+                emergency = kind == NumberKind.Emergency,
             )
         shown = ui
         return ui

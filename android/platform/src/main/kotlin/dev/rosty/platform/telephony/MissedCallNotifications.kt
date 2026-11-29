@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.text.format.DateFormat
+import dev.rosty.core.model.phone.NumberKind
 import dev.rosty.platform.PlatformComponents
 import dev.rosty.platform.PlatformPrefs
 import dev.rosty.platform.R
@@ -15,6 +16,7 @@ import dev.rosty.platform.identity.CallerLookup
 import dev.rosty.platform.identity.PhoneNumbers
 import dev.rosty.platform.notify.NotificationIcon
 import dev.rosty.platform.notify.NotificationKind
+import dev.rosty.platform.notify.NotifyPerson
 import dev.rosty.platform.notify.NotifyPhotos
 import dev.rosty.platform.notify.PlatformChannels
 import org.json.JSONArray
@@ -89,7 +91,9 @@ object MissedCallNotifications {
     ) {
         val manager = context.getSystemService(NotificationManager::class.java) ?: return
         if (!PlatformChannels.ensure(context, PlatformChannels.MISSED_CALLS)) return
-        val person = NotifyPhotos.person(context, number)
+        val kind = kindOf(context, number)
+        // A short code or an emergency number shows as dialled, whoever saved it as a contact (X.4.3a).
+        val person = if (kind == NumberKind.Normal) NotifyPhotos.person(context, number) else NotifyPerson(null, null)
         val missed = Missed(number, person.name, atMs)
         // The digest names every caller as the contacts are now (F39): a contact added since an earlier call shows.
         val lookup = CallerLookup.of(context)
@@ -97,7 +101,7 @@ object MissedCallNotifications {
             unseen(context).filterNot { it.number == number }.map { m ->
                 val now =
                     try {
-                        lookup.identify(m.number)?.title
+                        lookup.identify(m.number)?.title?.takeIf { lookup.kindOf(m.number) == NumberKind.Normal }
                     } catch (_: RuntimeException) {
                         m.name
                     }
@@ -132,6 +136,30 @@ object MissedCallNotifications {
         val rest = unseen(context).filterNot { it.number == number }
         save(context, rest)
         if (rest.size < 2) manager?.cancel(TAG, SUMMARY_ID)
+    }
+
+    private fun kindOf(
+        context: Context,
+        number: String,
+    ): NumberKind =
+        try {
+            CallerLookup.of(context).kindOf(number)
+        } catch (_: RuntimeException) {
+            NumberKind.Normal
+        }
+
+    /** The second line of a call's notification: "Emergency" for an emergency number, else "Missed call", and the time. */
+    private fun text(
+        context: Context,
+        m: Missed,
+    ): String {
+        val what =
+            if (kindOf(context, m.number) == NumberKind.Emergency) {
+                context.getString(R.string.notif_emergency)
+            } else {
+                context.getString(R.string.notif_missed_call)
+            }
+        return what + " · " + time(context, m.atMs)
     }
 
     private fun title(
@@ -202,7 +230,7 @@ object MissedCallNotifications {
                 .Builder(context, PlatformChannels.MISSED_CALLS)
                 .let { NotificationIcon.apply(it, context, NotificationKind.CALL_MISSED, photo) }
                 .setContentTitle(title(context, m))
-                .setContentText(context.getString(R.string.notif_missed_call) + " · " + time(context, m.atMs))
+                .setContentText(text(context, m))
                 .setCategory(Notification.CATEGORY_MISSED_CALL)
                 .setWhen(m.atMs)
                 .setShowWhen(true)

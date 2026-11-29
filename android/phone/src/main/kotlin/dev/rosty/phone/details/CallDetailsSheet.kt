@@ -69,6 +69,7 @@ object CallDetailsTags {
     const val Sheet = "call-details-sheet"
     const val Title = "call-details-title"
     const val SavedAs = "call-details-saved-as"
+    const val Emergency = "call-details-emergency"
     const val Note = "call-details-note"
     const val NoteSave = "call-details-note-save"
     const val NoteRevert = "call-details-note-revert"
@@ -147,7 +148,16 @@ fun ColumnScope.CallDetailsContent(
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
-                if (!who.isNullOrBlank()) {
+                if (ui.emergency) {
+                    RostyText(
+                        strings.emergency,
+                        modifier = Modifier.padding(top = Spacing.textGap).testTag(CallDetailsTags.Emergency),
+                        style = RostyTheme.type.subheadline,
+                        color = colors.labelSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                } else if (!who.isNullOrBlank()) {
                     RostyText(
                         who,
                         modifier = Modifier.padding(top = Spacing.textGap),

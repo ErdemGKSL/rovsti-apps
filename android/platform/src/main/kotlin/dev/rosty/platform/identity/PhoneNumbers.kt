@@ -3,6 +3,7 @@ package dev.rosty.platform.identity
 import android.content.Context
 import android.telephony.PhoneNumberUtils
 import android.telephony.TelephonyManager
+import dev.rosty.core.model.phone.NumberKind
 import java.util.Locale
 
 /**
@@ -11,6 +12,8 @@ import java.util.Locale
  * region: the SIM's country, else the network's, else the locale's, else Turkey.
  */
 object PhoneNumbers {
+    private const val SHORT_CODE_SEPARATORS = " -.()"
+
     /** The region when nothing else says one. */
     const val FALLBACK_REGION = "TR"
 
@@ -76,6 +79,22 @@ object PhoneNumbers {
             PhoneNumberUtils.formatNumber(text, region)?.takeIf { it.isNotBlank() } ?: text
         } catch (_: RuntimeException) {
             text
+        }
+    }
+
+    /**
+     * Pure, a cold-process stand-in for the core's `caller_id.kind`: three to five digits (separators ignored, no `+`,
+     * `*` or `#`) is a short code, and 112 / 911 are emergency numbers. The core's answer (with the platform's
+     * emergency list) wins wherever the app is running.
+     */
+    fun kindOf(raw: String): NumberKind {
+        val text = raw.trim()
+        if (text.isEmpty() || text.any { !it.isDigit() && it !in SHORT_CODE_SEPARATORS }) return NumberKind.Normal
+        val digits = text.filter { it.isDigit() }
+        return when {
+            digits == "112" || digits == "911" -> NumberKind.Emergency
+            digits.length in 3..5 -> NumberKind.ShortCode
+            else -> NumberKind.Normal
         }
     }
 

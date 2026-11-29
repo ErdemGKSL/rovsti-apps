@@ -11,6 +11,7 @@ import dev.rosty.core.map
 import dev.rosty.core.model.chat.CallReminderRequest
 import dev.rosty.core.model.chat.ReminderSlot
 import dev.rosty.core.model.phone.LocaleTime
+import dev.rosty.core.model.phone.NumberKind
 import dev.rosty.core.model.phone.TelUriRequest
 import dev.rosty.core.model.phone.WireCallState
 import dev.rosty.core.model.shared.InferHomeCcRequest
@@ -104,6 +105,7 @@ import dev.rosty.platform.contacts.ContactsRepository
 import dev.rosty.platform.identity.CallerIdentity
 import dev.rosty.platform.identity.CallerIds
 import dev.rosty.platform.identity.DeviceContactsSource
+import dev.rosty.platform.identity.NumberKinds
 import dev.rosty.platform.identity.PhoneNumbers
 import dev.rosty.platform.notify.ReminderItem
 import dev.rosty.platform.notify.ReminderRepositories
@@ -463,6 +465,8 @@ open class PhoneContainer(
      */
     fun identifyBlocking(number: String): CallerIdentity? {
         val ids = callerIds
+        // A short code or an emergency number shows as dialled, whoever saved it as a contact (X.4.3a).
+        if (kindBlocking(number) != NumberKind.Normal) return null
         val who =
             if (ids.ready) {
                 runBlocking { ids.resolve(number) }
@@ -479,6 +483,16 @@ open class PhoneContainer(
         // Nobody owns the number: show it now and ask WhatsApp; a name found re-names the call in place.
         if (who?.title == null) liveWaNames.ask(number)
         return who
+    }
+
+    /**
+     * Blocking, off the main thread: what [number] is (X.4.3a). The core's rule once the app is up; before that (a cold
+     * process woken by a call) the platform's local stand-in, which never waits for the core.
+     */
+    fun kindBlocking(number: String): NumberKind {
+        val local = PhoneNumbers.kindOf(number)
+        val ids = callerIds
+        return if (ids.ready) runBlocking { ids.kind(number) } else local
     }
 
     /** WhatsApp names asked on demand for numbers no contact or cached person covers (contact, WhatsApp, number). */
@@ -623,6 +637,7 @@ open class PhoneContainer(
     open fun incomingModel(
         scope: CoroutineScope,
         unknown: String,
+        emergency: String = "Emergency",
     ): IncomingViewModel =
         IncomingViewModel(
             source = namedCallSource,
@@ -635,6 +650,8 @@ open class PhoneContainer(
             unknownLabel = unknown,
             scope = scope,
             clock = clock,
+            kindOf = callerIds::kindOf,
+            emergencyLabel = emergency,
         )
 
     /** The reasons the In-Call screen asks the core (words, route rows, tone plans). */
@@ -648,6 +665,7 @@ open class PhoneContainer(
         scope: CoroutineScope,
         unknown: String,
         conference: String = "Conference call",
+        emergency: String = "Emergency",
     ): InCallViewModel =
         InCallViewModel(
             source = namedCallSource,
@@ -673,6 +691,8 @@ open class PhoneContainer(
             clock = clock,
             placer = placer,
             conferenceLabel = conference,
+            kindOf = callerIds::kindOf,
+            emergencyLabel = emergency,
             presence =
                 WaPresenceWatch(
                     GatewayPresencePorts(
@@ -762,6 +782,7 @@ open class PhoneContainer(
             locale = ::localeNow,
             scope = scope,
             clock = clock,
+            kindOf = callerIds::kind,
         )
 
     protected open fun createCalls(): CallsApi = CallRegistry
@@ -910,6 +931,7 @@ open class PhoneContainer(
                 // Names asked from WhatsApp for an unknown caller; last, so a contact or cached name always wins.
                 liveWaNames,
             ),
+            kinds = NumberKinds.of(ops),
         )
 
     /** The deleted WhatsApp calls, kept across restarts. */

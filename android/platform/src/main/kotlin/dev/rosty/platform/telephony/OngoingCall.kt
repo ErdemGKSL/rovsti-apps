@@ -19,15 +19,18 @@ data class OngoingCall(
     val callCount: Int = 1,
     /** The contact behind the call: its photo is the notification's avatar (F39). */
     val contactId: Long? = null,
+    /** An emergency number: the notification says so under the number (X.4.3a). */
+    val emergency: Boolean = false,
 ) {
     /** Notifications are re-posted only when this changes. */
-    val key: String get() = "$callId|$title|$connectTimeMs|$holding|$callCount|$contactId"
+    val key: String get() = "$callId|$title|$connectTimeMs|$holding|$callCount|$contactId|$emergency"
 
     companion object {
         /** [format] writes an unnamed caller's number for reading (F39). */
         fun of(
             calls: List<CallInfo>,
             focus: Focus,
+            isEmergency: (String) -> Boolean = { false },
             format: (String) -> String = { it },
         ): OngoingCall? {
             val call = calls.firstOrNull { it.id == focus.foreground } ?: return null
@@ -52,6 +55,7 @@ data class OngoingCall(
                 call.state == "holding",
                 count.coerceAtLeast(1),
                 call.contactId.takeIf { name != null },
+                isEmergency(call.numberRaw.trim()),
             )
         }
     }

@@ -176,12 +176,14 @@ class RecentsRepository(
         val extra = ids?.liveExtras(wa) ?: wa
         namedWa = extra
         val grouped = ops.recentsGroup(GroupRequest(log)).orFail() ?: return
-        val merged =
+        val combined =
             if (extra.isEmpty()) {
                 grouped.rows
             } else {
                 ops.mergeExtras(MergeExtrasRequest(grouped.rows, extra)).orFail()?.rows ?: return
             }
+        // The app owns the kind of a number (X.4.3a): the rows say "short code" or "emergency", the core words them.
+        val merged = if (ids == null) combined else combined.map { it.copy(kind = ids.kindOf(it.numberRaw)) }
         val nowMs = clock()
         val localeNow = locale()
         // Stamped before the op: a refreshIfStale racing this build must not start a second one for the same day.

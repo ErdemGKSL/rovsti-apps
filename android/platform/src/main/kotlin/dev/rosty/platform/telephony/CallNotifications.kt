@@ -11,6 +11,7 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.drawable.Icon
 import dev.rosty.platform.PlatformComponents
+import dev.rosty.platform.R
 import dev.rosty.platform.notify.NotificationIcon
 import dev.rosty.platform.notify.NotificationKind
 import dev.rosty.platform.notify.PlatformChannels
@@ -113,7 +114,8 @@ object CallNotifications {
                 .setOnlyAlertOnce(true)
                 .setAutoCancel(false)
                 .setFullScreenIntent(show, true)
-        call.subtitle?.let { builder.setContentText(it) }
+        (if (call.emergency) context.getString(R.string.notif_emergency) else call.subtitle)
+            ?.let { builder.setContentText(it) }
         if (call.canMessage) {
             builder.addAction(
                 Notification.Action
@@ -147,8 +149,14 @@ object CallNotifications {
                 .Builder(context, CHANNEL_INCOMING)
                 .let { NotificationIcon.apply(it, context, NotificationKind.CALL_INCOMING) }
                 .setContentTitle(call.title)
-                .setContentText(call.subtitle ?: "Incoming call")
-                .setContentIntent(show)
+                .setContentText(
+                    if (call.emergency) {
+                        context.getString(R.string.notif_emergency)
+                    } else {
+                        call.subtitle
+                            ?: "Incoming call"
+                    },
+                ).setContentIntent(show)
                 .setCategory(Notification.CATEGORY_CALL)
                 .setVisibility(Notification.VISIBILITY_PUBLIC)
                 .setOngoing(true)
@@ -256,7 +264,12 @@ object CallNotifications {
         }
         // End on the notification ends every call (documented); in-app End ends the foreground one.
         val subtext = if (call.callCount > 1) "${call.callCount} calls" else null
-        if (call.holding) {
+        if (call.emergency) {
+            val emergency = context.getString(R.string.notif_emergency)
+            builder.setContentText(
+                listOfNotNull(emergency, "On hold".takeIf { call.holding }, subtext).joinToString(" · "),
+            )
+        } else if (call.holding) {
             builder.setContentText(if (subtext != null) "On hold · $subtext" else "On hold")
         } else if (subtext != null) {
             builder.setContentText(subtext)

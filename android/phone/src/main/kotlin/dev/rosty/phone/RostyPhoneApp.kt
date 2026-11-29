@@ -52,7 +52,13 @@ class RostyPhoneApp :
             CallRegistry.timing = IncomingPerf
             // Calls and their notifications are named by the same caller-ID as Recents (F39); the container is
             // built on the first lookup, off the main thread.
-            CallerLookup.install { number -> container.identifyBlocking(number) }
+            CallerLookup.install(
+                object : CallerLookup {
+                    override fun identify(number: String) = container.identifyBlocking(number)
+
+                    override fun kindOf(number: String) = container.kindBlocking(number)
+                },
+            )
             // A WhatsApp push whose caller is a LID gets its number from Phone's identity table (WA-R2).
             WaPush.lidNumber = { jid -> container.waNumberBlocking(jid) }
             // While Phone's WhatsApp vault is locked (always in a cold process: the keys only live in memory) a call

@@ -1,8 +1,12 @@
 package dev.rosty.platform.identity
 
 import android.content.Context
+import dev.rosty.core.Outcome
+import dev.rosty.core.model.phone.NumberKind
+import dev.rosty.core.model.phone.NumberKindRequest
 import dev.rosty.core.model.search.WantedNumber
 import dev.rosty.core.model.search.WireContact
+import dev.rosty.core.ops.PhoneOps
 import dev.rosty.platform.contacts.ContactsQuery
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -95,6 +99,23 @@ class PhoneLookupSource(
 }
 
 /**
+ * What a dial string is (X.4.3a): the Rust core's `caller_id.kind`. A short code or an emergency number is shown as
+ * dialled and never named, so [CallerIds] asks this before it asks any [IdentitySource].
+ */
+fun interface NumberKinds {
+    suspend fun kind(number: String): NumberKind
+
+    companion object {
+        /** Every number is an ordinary one (tests and cold processes without the core). */
+        val Normal = NumberKinds { NumberKind.Normal }
+
+        /** The core's rule over [ops]; a failed op answers [NumberKind.Normal] (the number is then looked up as before). */
+        fun of(ops: PhoneOps) =
+            NumberKinds { n -> (ops.numberKind(NumberKindRequest(n)) as? Outcome.Ok)?.value?.kind ?: NumberKind.Normal }
+    }
+}
+
+/**
  * Who a number is, for every Phone surface: Recents rows and call details, favorites, speed dial, statistics, the
  * keypad, search, the person sheet, the call screens and the call notifications (cellular and WhatsApp). The first
  * [sources] entry with a contact names the number; later ones add what it lacks (a WhatsApp name or photo).
@@ -104,8 +125,10 @@ class PhoneLookupSource(
  */
 class CallerIds(
     private val sources: List<IdentitySource>,
+    private val kinds: NumberKinds = NumberKinds.Normal,
 ) {
     private val cache = ConcurrentHashMap<String, Answer>()
+    private val kindCache = ConcurrentHashMap<String, NumberKind>()
 
     @Volatile private var cachedAt = -1L
 
@@ -128,6 +151,24 @@ class CallerIds(
         return cache[number.trim()]?.identity
     }
 
+    /**
+     * What [number] is, as last answered by [resolve] or [kind]; [NumberKind.Normal] until then (screens that cannot
+     * suspend). A short code or an emergency number has no identity.
+     */
+    fun kindOf(number: String): NumberKind = kindCache[number.trim()] ?: NumberKind.Normal
+
+    /** What [number] is; asks the core once per number (until the contacts change) and remembers the answer. */
+    suspend fun kind(number: String): NumberKind {
+        val key = number.trim()
+        if (key.isEmpty()) return NumberKind.Normal
+        return kindCache[key] ?: kinds.kind(key).also { kindCache[key] = it }
+    }
+
+    /** Asks the core what each of [numbers] is, so that [kindOf] answers for them. */
+    suspend fun learnKinds(numbers: Collection<String>) {
+        for (n in numbers) kind(n)
+    }
+
     suspend fun resolve(number: String): CallerIdentity? = resolve(listOf(number))[number.trim()]
 
     /** The identity of each of [numbers] that someone owns (keys are the trimmed numbers). */
@@ -135,14 +176,17 @@ class CallerIds(
         val now = revision
         if (cachedAt != now) {
             cache.clear()
+            kindCache.clear()
             cachedAt = now
         }
         val keys = numbers.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
         val missing = keys.filterNot { cache.containsKey(it) }
         if (missing.isNotEmpty()) {
+            // A short code or an emergency number is never sent to a source: it shows as dialled (X.4.3a).
+            val named = missing.filter { kind(it) == NumberKind.Normal }
             var merged = emptyMap<String, CallerIdentity>()
-            for (source in sources) {
-                val found = source.lookup(missing)
+            for (source in if (named.isEmpty()) emptyList() else sources) {
+                val found = source.lookup(named)
                 merged =
                     (merged.keys + found.keys).associateWith { k ->
                         val a = merged[k]

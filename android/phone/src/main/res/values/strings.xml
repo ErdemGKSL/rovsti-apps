@@ -294,6 +294,8 @@
     <string name="incoming_title">Incoming call</string>
     <string name="incoming_locked">Phone is locked</string>
     <string name="incoming_unknown">Unknown</string>
+    <!-- The caption under an emergency number (112, 911): shown wherever the number is shown as dialled. -->
+    <string name="emergency_number">Emergency</string>
     <string name="incoming_from">Incoming call from %1$s</string>
     <string name="incoming_answer">Answer</string>
     <string name="incoming_decline">Decline</string>

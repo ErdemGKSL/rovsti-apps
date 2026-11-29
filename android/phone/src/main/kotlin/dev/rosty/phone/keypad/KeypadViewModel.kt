@@ -12,6 +12,7 @@ import dev.rosty.core.model.phone.FieldMenuItem
 import dev.rosty.core.model.phone.FieldMenuRequest
 import dev.rosty.core.model.phone.HoldDigit
 import dev.rosty.core.model.phone.KeypadTonesRequest
+import dev.rosty.core.model.phone.NumberKind
 import dev.rosty.core.model.phone.PastePlan
 import dev.rosty.core.model.phone.RedialRequest
 import dev.rosty.core.model.phone.SimAccount
@@ -244,6 +245,8 @@ class KeypadViewModel(
     /** WhatsApp calls can be placed now (the instance is linked). */
     private val whatsAppAvailable: () -> Boolean = { false },
     private val placeWhatsApp: (String) -> Unit = {},
+    /** What the typed number is (X.4.3a): a short code or an emergency number gets no contact suggestion. */
+    private val kindOf: suspend (String) -> NumberKind = { NumberKind.Normal },
 ) : ViewModel() {
     /** The number field's text; the screen hands it to `DialField`. */
     val field = TextFieldState()
@@ -549,7 +552,8 @@ class KeypadViewModel(
                     return@launch
                 }
                 val digits = typed.filter { it.isDigit() }
-                val rows = withContext(compute) { people.t9(digits) }
+                val shortCode = kindOf(typed) != NumberKind.Normal
+                val rows = if (shortCode) emptyList() else withContext(compute) { people.t9(digits) }
                 // A cancelled job can still be mid-flight on another thread; `dialed` moves first, so a result for
                 // text that is no longer in the field is dropped instead of resurrecting the old list.
                 ui.update { if (it.dialed != typed) it else it.copy(t9 = rows.map(::item).toImmutableList()) }
@@ -561,6 +565,7 @@ class KeypadViewModel(
 
     private suspend fun unknown(typed: String): Boolean {
         if (typed.length < MIN_UNKNOWN || people.people.value !is People.Ready) return false
+        if (kindOf(typed) != NumberKind.Normal) return false
         if (typed.any { it == '*' || it == '#' || it == ',' || it == ';' }) return false
         if (ops.validate(DialTextRequest(typed)) !is Outcome.Ok) return false
         return people.matchNumber(typed) == null

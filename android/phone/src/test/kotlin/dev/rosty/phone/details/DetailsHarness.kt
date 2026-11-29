@@ -146,13 +146,14 @@ internal class CallHarness(
 internal fun OverlayController.presentCall(
     h: CallHarness,
     detent: Detent = Detent.Medium,
+    who: String? = "Mehmet Demir",
 ): SheetEntry =
     present(
         SheetEntry(title = "Call details", detents = PersonDetents, initialDetent = detent) { _ ->
             h.note = rememberTextFieldState()
             CallDetailsContent(
                 ui = h.ui,
-                who = "Mehmet Demir",
+                who = who,
                 strings = strings,
                 note = h.note,
                 photo = h.photo,

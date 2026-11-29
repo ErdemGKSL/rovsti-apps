@@ -496,7 +496,11 @@ private fun RowBody(
                     size = Sizes.sourceGlyph,
                 )
                 RostyText(
-                    listOfNotNull(row.subtitle.ifBlank { null }, row.country).joinToString(" · ").rtlSafe(),
+                    listOfNotNull(
+                        // The arrow says the direction; "Emergency" takes the words so it fits one line at large fonts.
+                        if (row.emergency) strings.emergency else row.subtitle.ifBlank { null },
+                        row.country,
+                    ).joinToString(" · ").rtlSafe(),
                     modifier = Modifier.padding(start = Spacing.xs),
                     style = type.subheadline,
                     color = colors.labelSecondary,

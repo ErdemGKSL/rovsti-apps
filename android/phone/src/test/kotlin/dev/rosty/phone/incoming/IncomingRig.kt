@@ -217,6 +217,7 @@ internal class IncomingHarness(
     keepInitial: Boolean = false,
     /** The real Rust Display form by default (what the owner sees); `NumberDisplay.AsIs` only where a test says why. */
     display: NumberDisplay = hostDisplay(first),
+    kindOf: (String) -> dev.rosty.core.model.phone.NumberKind = { dev.rosty.core.model.phone.NumberKind.Normal },
 ) {
     val source = FakeSource(first)
     val calls = RecordingCalls()
@@ -237,6 +238,7 @@ internal class IncomingHarness(
             scope = scope,
             clock = { NOW },
             tzOffsetS = { 0 },
+            kindOf = kindOf,
         ).also { m -> scope.launch { m.effect.collect { effects += it } } }
 
     init {

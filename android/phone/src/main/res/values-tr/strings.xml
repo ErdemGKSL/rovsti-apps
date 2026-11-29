@@ -294,6 +294,7 @@
     <string name="incoming_title">Gelen arama</string>
     <string name="incoming_locked">Telefon kilitli</string>
     <string name="incoming_unknown">Bilinmiyor</string>
+    <string name="emergency_number">Acil durum</string>
     <string name="incoming_from">%1$s numarasından gelen arama</string>
     <string name="incoming_answer">Cevapla</string>
     <string name="incoming_decline">Reddet</string>

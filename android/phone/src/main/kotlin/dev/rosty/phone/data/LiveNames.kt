@@ -2,6 +2,7 @@ package dev.rosty.phone.data
 
 import dev.rosty.core.model.phone.CallLogEntry
 import dev.rosty.core.model.phone.ExtraCall
+import dev.rosty.core.model.phone.NumberKind
 import dev.rosty.core.model.wa.CallSummary
 import dev.rosty.platform.identity.CallerIds
 
@@ -12,11 +13,16 @@ import dev.rosty.platform.identity.CallerIds
  * answer (no contacts permission, contacts still loading) the entries stay as the log wrote them.
  */
 suspend fun CallerIds.liveEntries(entries: List<CallLogEntry>): List<CallLogEntry> {
-    if (entries.isEmpty() || !ready) return entries
+    if (entries.isEmpty()) return entries
+    learnKinds(entries.map { it.numberRaw }.distinct())
+    if (!ready) return entries.map { e -> if (kindOf(e.numberRaw) == NumberKind.Normal) e else e.shownAsDialled() }
     val found = resolve(entries.map { it.numberRaw })
     return entries.map { e ->
         val who = found[e.numberRaw.trim()]
         when {
+            // A short code or an emergency number shows as dialled: no contact, no name the dialer cached (X.4.3a).
+            kindOf(e.numberRaw) != NumberKind.Normal -> e.shownAsDialled()
+
             who?.contactId != null -> e.copy(cachedName = who.name ?: e.cachedName, contactId = who.contactId)
 
             // The log's contact link may point at a deleted or merged contact: the number decides.
@@ -27,11 +33,21 @@ suspend fun CallerIds.liveEntries(entries: List<CallLogEntry>): List<CallLogEntr
     }
 }
 
+private fun CallLogEntry.shownAsDialled() = copy(cachedName = null, contactId = null)
+
 /** The WhatsApp calls Recents merges in, named by the contact that owns the number before the WhatsApp name (F28). */
 suspend fun CallerIds.liveExtras(extras: List<ExtraCall>): List<ExtraCall> {
-    if (extras.isEmpty() || !ready) return extras
+    if (extras.isEmpty()) return extras
+    learnKinds(extras.map { it.numberRaw }.distinct())
+    if (!ready) return extras
     val found = resolve(extras.map { it.numberRaw })
-    return extras.map { x -> found[x.numberRaw.trim()]?.name?.let { x.copy(label = it) } ?: x }
+    return extras.map { x ->
+        if (kindOf(x.numberRaw) != NumberKind.Normal) {
+            x.copy(label = null)
+        } else {
+            found[x.numberRaw.trim()]?.name?.let { x.copy(label = it) } ?: x
+        }
+    }
 }
 
 /**

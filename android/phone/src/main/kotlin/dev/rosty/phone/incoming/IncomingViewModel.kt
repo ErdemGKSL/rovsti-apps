@@ -2,6 +2,7 @@ package dev.rosty.phone.incoming
 
 import dev.rosty.core.model.chat.ReminderSlot
 import dev.rosty.core.model.phone.CallSnapshot
+import dev.rosty.core.model.phone.NumberKind
 import dev.rosty.core.model.phone.WireCall
 import dev.rosty.core.model.phone.WireCallState
 import dev.rosty.phone.data.NumberDisplay
@@ -39,6 +40,10 @@ class IncomingViewModel(
     private val scope: CoroutineScope,
     private val clock: () -> Long,
     private val tzOffsetS: () -> Int = { TimeZone.getDefault().getOffset(clock()) / MS_PER_S },
+    /** What a number is (X.4.3a): a short code or an emergency number shows as dialled, never named. */
+    private val kindOf: (String) -> NumberKind = { NumberKind.Normal },
+    /** The caption under an emergency number. */
+    private val emergencyLabel: String = "Emergency",
 ) {
     private val effects = Channel<IncomingEffect>(Channel.BUFFERED)
 
@@ -197,18 +202,25 @@ class IncomingViewModel(
         number = call.numberRaw.trim(),
     )
 
+    private fun nameOf(call: WireCall): String? =
+        call.displayName?.trim()?.takeIf { it.isNotEmpty() && kindOf(call.numberRaw.trim()) == NumberKind.Normal }
+
     private fun titleOf(call: WireCall): String =
-        call.displayName?.trim()?.takeIf { it.isNotEmpty() }
+        nameOf(call)
             ?: display.peek(call.numberRaw.trim()).takeIf { it.isNotEmpty() }
             ?: unknownLabel
 
     private fun subtitleOf(call: WireCall): String? =
-        display.peek(call.numberRaw.trim()).takeIf { it.isNotEmpty() && !call.displayName.isNullOrBlank() }
+        if (kindOf(call.numberRaw.trim()) == NumberKind.Emergency) {
+            emergencyLabel
+        } else {
+            display.peek(call.numberRaw.trim()).takeIf { it.isNotEmpty() && nameOf(call) != null }
+        }
 
     /** Stable while the number's text arrives: the contact, else the name, else the raw number. */
     private fun keyOf(call: WireCall): String =
-        call.contactId?.toString()
-            ?: call.displayName?.trim()?.takeIf { it.isNotEmpty() }
+        call.contactId?.takeIf { nameOf(call) != null }?.toString()
+            ?: nameOf(call)
             ?: call.numberRaw.trim().takeIf { it.isNotEmpty() }
             ?: unknownLabel
 

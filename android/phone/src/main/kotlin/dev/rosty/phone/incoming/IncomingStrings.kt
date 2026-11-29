@@ -16,6 +16,7 @@ class IncomingStrings(
     val title: String = res.getString(R.string.incoming_title)
     val locked: String = res.getString(R.string.incoming_locked)
     val unknown: String = res.getString(R.string.incoming_unknown)
+    val emergency: String = res.getString(R.string.emergency_number)
     val answer: String = res.getString(R.string.incoming_answer)
     val decline: String = res.getString(R.string.incoming_decline)
     val slideAnswer: String = res.getString(R.string.incoming_slide_answer)

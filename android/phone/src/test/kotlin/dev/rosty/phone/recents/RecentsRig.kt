@@ -59,6 +59,7 @@ internal class RecentsRig(
     log: List<CallLogEntry> = sampleLog(),
     private val accounts: List<PhoneAccountInfo> = listOf(sim1),
     defaultKey: String? = null,
+    ids: dev.rosty.platform.identity.CallerIds? = null,
 ) {
     val ops = NativePhoneOps(host.core)
     val callLog = FakeCallLogRepository(log)
@@ -86,6 +87,7 @@ internal class RecentsRig(
             clock = { T0 + 60_000 },
             lastSeenMs = { store.prefs.value.ui.missedSeenMs },
             windowMs = 5,
+            ids = ids,
         ).also { it.start() }
 
     fun model(): RecentsViewModel =

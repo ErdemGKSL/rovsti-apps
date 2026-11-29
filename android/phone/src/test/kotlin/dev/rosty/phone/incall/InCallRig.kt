@@ -319,6 +319,7 @@ internal class InCallHarness(
     placer: dev.rosty.phone.data.CallPlacer? = null,
     /** E6-WA R5: the presence ports of a ringing WhatsApp call; null builds the model without a presence watch. */
     presencePorts: dev.rosty.wa.presence.WaPresencePorts? = null,
+    kindOf: (String) -> dev.rosty.core.model.phone.NumberKind = { dev.rosty.core.model.phone.NumberKind.Normal },
 ) {
     val testScope = TestScope(UnconfinedTestDispatcher())
 
@@ -356,6 +357,7 @@ internal class InCallHarness(
                         .WaPresenceWatch(it, testScope.backgroundScope, now = { NOW })
                 },
             presenceEvents = waEvents,
+            kindOf = kindOf,
         )
 
     init {

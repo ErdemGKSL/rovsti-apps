@@ -1,6 +1,7 @@
 package dev.rosty.platform.identity
 
 import android.content.Context
+import dev.rosty.core.model.phone.NumberKind
 import dev.rosty.platform.contacts.ContactsQuery
 
 /**
@@ -16,6 +17,12 @@ fun interface CallerLookup {
     /** The contact (or WhatsApp name) of [number]; null for a stranger, a withheld number or an unmatched short code. */
     fun identify(number: String): CallerIdentity?
 
+    /**
+     * What [number] is (X.4.3a): a short code or an emergency number is shown as dialled, never named. Blocking, like
+     * [identify]. The default is [PhoneNumbers.kindOf].
+     */
+    fun kindOf(number: String): NumberKind = PhoneNumbers.kindOf(number)
+
     companion object {
         @Volatile private var installed: CallerLookup? = null
 
@@ -28,7 +35,13 @@ fun interface CallerLookup {
         fun of(context: Context): CallerLookup =
             installed ?: run {
                 val app = context.applicationContext ?: context
-                CallerLookup { number -> ContactsQuery.identity(app, number, PhoneNumbers.homeRegion(app)) }
+                CallerLookup { number ->
+                    if (PhoneNumbers.kindOf(number) != NumberKind.Normal) {
+                        null
+                    } else {
+                        ContactsQuery.identity(app, number, PhoneNumbers.homeRegion(app))
+                    }
+                }
             }
 
         /**

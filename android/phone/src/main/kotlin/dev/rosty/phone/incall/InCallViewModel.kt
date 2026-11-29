@@ -3,6 +3,7 @@ package dev.rosty.phone.incall
 import dev.rosty.core.model.phone.AudioRoute
 import dev.rosty.core.model.phone.CallSnapshot
 import dev.rosty.core.model.phone.Endpoint
+import dev.rosty.core.model.phone.NumberKind
 import dev.rosty.core.model.phone.RowKind
 import dev.rosty.core.model.phone.SceneAnswer
 import dev.rosty.core.model.phone.SceneControl
@@ -81,6 +82,10 @@ class InCallViewModel(
     private val placer: CallPlacer? = null,
     /** The name a conference call goes by. */
     private val conferenceLabel: String = "Conference call",
+    /** What a number is (X.4.3a): a short code or an emergency number shows as dialled, never named. */
+    private val kindOf: (String) -> NumberKind = { NumberKind.Normal },
+    /** The caption under an emergency number. */
+    private val emergencyLabel: String = "Emergency",
     /** E6-WA R5: the presence line of the person an outgoing WhatsApp call rings; null where there is none. */
     private val presence: WaPresenceWatch? = null,
     /** The gateway's events [presence] reads (`presence`, `typing`). */
@@ -391,11 +396,13 @@ class InCallViewModel(
         sims: Sims,
         wa: WaCallMeta?,
     ): InCallCall {
+        val kind = kindOf(wire.numberRaw.trim())
+        val shownName = wire.displayName?.takeIf { kind == NumberKind.Normal }
         val title =
             if (isConference(wire)) {
                 conferenceLabel
             } else {
-                wire.displayName?.trim()?.takeIf { it.isNotEmpty() }
+                shownName?.trim()?.takeIf { it.isNotEmpty() }
             }
                 ?: display.peek(wire.numberRaw.trim()).takeIf { it.isNotEmpty() }
                 ?: unknownLabel
@@ -416,15 +423,17 @@ class InCallViewModel(
             callId = wire.id,
             title = title,
             subtitle =
-                display
-                    .peek(
-                        wire.numberRaw.trim(),
-                    ).takeIf { it.isNotEmpty() && !wire.displayName.isNullOrBlank() },
+                if (kind == NumberKind.Emergency) {
+                    emergencyLabel
+                } else {
+                    display.peek(wire.numberRaw.trim()).takeIf { it.isNotEmpty() && !shownName.isNullOrBlank() }
+                },
             number = wire.numberRaw.trim(),
             avatarKey =
-                wire.contactId?.toString() ?: wire.displayName?.trim()?.takeIf { it.isNotEmpty() }
+                wire.contactId?.takeIf { kind == NumberKind.Normal }?.toString()
+                    ?: shownName?.trim()?.takeIf { it.isNotEmpty() }
                     ?: wire.numberRaw.trim().ifEmpty { unknownLabel },
-            contactId = wire.contactId,
+            contactId = wire.contactId?.takeIf { kind == NumberKind.Normal },
             phase =
                 when (wire.state) {
                     WireCallState.Active -> CallPhase.Active

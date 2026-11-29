@@ -12,6 +12,7 @@ import dev.rosty.core.model.phone.BlockRefusal
 import dev.rosty.core.model.phone.CallLogQueryRequest
 import dev.rosty.core.model.phone.Direction
 import dev.rosty.core.model.phone.EntryRef
+import dev.rosty.core.model.phone.NumberKind
 import dev.rosty.core.model.phone.RecentsFilter
 import dev.rosty.core.model.phone.RecentsRow
 import dev.rosty.core.model.phone.ReplyChoicesRequest
@@ -94,6 +95,8 @@ data class RecentsRowUi(
     val aria: String,
     /** The log ids behind the row (a WhatsApp call has none); Delete acts on these. */
     val deletable: Boolean,
+    /** An unnamed emergency number: the line under it says "Emergency" (X.4.3a). */
+    val emergency: Boolean = false,
 )
 
 /** An item of the list: a day header or a row. */
@@ -552,7 +555,7 @@ class RecentsViewModel(
     ): RecentsRowUi {
         val sim = if (dual) row.accountKey?.let { chips[it] }?.let { SimChipUi(it.chip, it.colorArgb) } else null
         val country =
-            if (!view.named && row.callable) {
+            if (!view.named && row.callable && row.kind == NumberKind.Normal) {
                 synchronized(countries) { countries.containsKey(row.numberRaw) }.let { known ->
                     if (known) {
                         synchronized(countries) { countries[row.numberRaw] }
@@ -584,6 +587,7 @@ class RecentsViewModel(
             sim = sim,
             aria = view.aria,
             deletable = row.refs.any { it is EntryRef.Log },
+            emergency = view.emergency,
         )
     }
 

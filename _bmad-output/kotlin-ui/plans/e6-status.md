@@ -2,6 +2,30 @@
 
 Newest round first. Branch `messages-kotlin`; merge it into `ui-overhaul` after a round is closed here.
 
+## E6-WA R7 (2026-11-29): account and history
+
+Plan and evidence: `_bmad-output/kotlin-ui/plans/e6wa-r7.md`. Status: videos play in the viewer, Reply, my updates'
+viewers and Delete, New Update (text on a colour, photo or video) to a kept audience (my contacts, except, only); the
+feed hides people I blocked. Blocklist page, Block or Unblock from the thread and a group member's sheet, the blocked
+composer line (tap to unblock). Privacy page (last seen and online, photo, about, groups, read receipts; "Nobody" for my
+last seen hides everyone's in the header). My profile (name, about, picture). Expired media is asked again from the
+sender's phone with its state on the bubble. Older history is asked from my phone at the top of a thread ("Asking your
+phone...", "didn't answer" with Try Again, "start of the chat"). Search: a full-text index on the phone for the inbox
+and in-thread search, and "Search on the Gateway" for older messages. Switch to WhatsApp / Switch to SMS from a thread.
+
+**Gateway commit to deploy**: `401ff6ad` (status post, viewers, revoke, reply; blocklist; privacy; profile; media
+re-upload; on-demand history; search; schema **v14**: table `status_views`, `statuses.recipients_json`). Back up the
+gateway database first (`sqlite3 gateway.db ".backup gateway-v13.db"`). The wire is additive: an older gateway answers
+the new routes with not found. Device store: `wa_sync` **v9** (FTS5 index `message_fts` with its row map and triggers,
+built in batches after the upgrade; `blocked`; `account_settings`; `chat_sync.phone_start`, `ask_ms`).
+
+Try on a device: play a status video and reply to it; post a text and a photo update to "Only share with..." and check
+the viewers list on the other phone's view; delete it; block someone from a thread and from a group's member list and
+unblock from the composer line; set last seen to Nobody and open a chat; open an old photo whose link expired (asking
+the sender's phone, with the sender's phone offline too); scroll to the top of a chat the first sync did not cover,
+with the phone online and offline; search a word in Turkish and an emoji after upgrading a large store (the index
+builds in the background); "Search on the Gateway"; Switch to SMS and back with a draft.
+
 ## E6-WA R6 follow-ups (2026-11-24, owner decisions, done in R7 step 1)
 
 - Invite links from other apps: Messages has a plain intent filter for `https://chat.whatsapp.com/...` (VIEW,

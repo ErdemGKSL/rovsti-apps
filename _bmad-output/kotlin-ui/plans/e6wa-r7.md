@@ -182,4 +182,42 @@ Edge cases and the tests that cover them:
 
 ## Evidence
 
-(Filled in when the round closes.)
+Branch: the round's worktree branch, from `messages-kotlin` at `551acfa4`.
+
+| Step | Commits |
+|---|---|
+| Plan | `0b661fdc` |
+| 1 R6 follow-ups | `8ccfe53a` (intent filter, join preview, status note) |
+| 2 rosty_core | `2c1e7cc4` |
+| 3 wire and client | `7fed2b3e`, `4dfb5d15` |
+| 4 gateway (schema v14) | `401ff6ad` |
+| 5 wa_sync v9 | `f1f52f14` |
+| 6 FFI and bridge | `41c9fe36`, `97f85f6c`, `3ad7eb53` |
+| R6 golden review | `97ae5d7d` (sheet inset below the grabber, group glyph) |
+| Switch SMS and WhatsApp (owner) | `9854925c` |
+| 7 Messages UI | `47ca444b`, `006ffaf2`, `ff33b465`, `2827179c`, `42aca7b4`, `56991b96`, `4fa9a821`, `fc351722`, `5b76d9c7` |
+
+Checks at the close:
+- Rust (package set, `--profile checks`): fmt clean, clippy clean, 3546 tests passed, 0 failed, 3 ignored;
+  `cargo check --release -p rosty_android --target aarch64-linux-android` passes.
+- `:core-bridge`: 140 unit tests, 118 `testRustBridge` tests, `lintRelease` clean.
+- `:messages`: `verifyRoborazziPlainRelease` (742 tests, every golden compared, no orphan), `testFirebaseReleaseUnitTest`
+  (742), `lintPlainRelease` clean.
+- `:design:testReleaseUnitTest` (ConventionTest, 404 tests) and `lintRelease`; `spotlessCheck` clean.
+
+Goldens (light and dark): `wa-r7-status-video`, `wa-r7-status-mine` (Viewed by and Delete), `wa-r7-status-composer`,
+`wa-r7-status-audience`, `wa-r7-status-viewers`, `wa-r7-blocklist`, `wa-r7-privacy`, `wa-r7-profile`,
+`wa-r7-media-asking`, `wa-r7-history-asking`, `wa-r7-history-silent`, `wa-r7-history-start`, `wa-r7-blocked-composer`,
+`wa-r7-search-results`, `wa-r7-thread-find`, `wa-r7-switch-to-whatsapp`, `wa-r7-switch-to-sms`. Re-recorded: the R6
+sheets (join preview and invalid link, invite link, add members, add results, new group) and every golden with a group
+placeholder (now the group glyph: inbox, starred, forward chooser, status row, history row).
+
+Deviations from the plan:
+- The phone's answer to an on-demand history ask reaches the app as a new event `history_answered {chat, older,
+  oldest_ms}` rather than new fields on `history_synced` (older clients skip unknown kinds).
+- Block and Unblock are offered in the thread header and on a group member's sheet; the contact sheets of the address
+  book have no WhatsApp block entry yet.
+- In-thread search goes past the loaded messages through the store's index one match at a time (Older at the oldest
+  loaded hit loads the thread down to the next match); the count shows the loaded matches.
+- The text-update colours are kept in Kotlin (`AccountMetrics.STATUS_BACKGROUNDS`), the same list as
+  `rosty_core::wa_account::status::TEXT_BACKGROUNDS`.

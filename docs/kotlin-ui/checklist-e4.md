@@ -283,3 +283,25 @@ No device: nothing here is hand-tested on hardware.
   avatar initials, map tiles, glass blur and anti-aliasing noise; every real hit found was fixed in step 6 and has an
   `assertReadable` or unit test.
 - open: no TalkBack or on-device check of the new colours.
+
+# X.4 checklist record: menu over a sheet, toggle, glass destructive, call sheet (round 20 step 7)
+
+The pass of `.claude/skills/convx-motion-compose/references/checklist.md` sections D (overlays), E (glass), F (controls) and
+H (tests and evidence) over the Contacts and catalog screens the X.4 fixes touch. Method: the JVM and Compose tests of
+steps 1 to 6, the opened PNGs below. No device run.
+
+- pass (D, menu over a sheet): a `ButtonMenuEntry` over the Card Studio sheet no longer dims it (`dimsOverSheet = false`,
+  `MenuOverSheetScrimTest`); an outside tap still closes only the menu. Opened `contacts/x2-share-still-menu-light`: the
+  sheet keeps its light surface and a white toggle thumb; only the page behind the sheet is grey (the sheet's own dim); the
+  menu is the one lifted thing, two rows, no clipping, above the Save/Share/"..." row.
+- pass (F, toggle): the Card Studio toggle is the same `IosToggle` capsule as the catalog (64 x 28 dp track, 40 x 24 dp
+  thumb); measured on the real backdrop path (`x4-studio-toggle-{light,dark}`). Opened `-dark`: the thumb is white on a
+  grey track, the label "Animated" aligned left, nothing under the floating back button.
+- pass (E, glass destructive): "Delete" over a backdrop reaches 3:1 (`DestructiveButton`, catalog contrast test). Opened
+  `catalog/e1.6-buttons-dark`: "Delete" is now a brighter salmon on a darker navy glass capsule and reads; "Delete chat"
+  over flat chrome unchanged.
+- pass (D, call-source sheet): the Contacts card "Call" capsule calls at once on a tap; the chevron or a long press opens the
+  call-source sheet (`x4-call-capsule-chevron-*`, `x4-call-source-sheet-*`). Opened `x4-call-source-sheet-light`: numbers
+  and the two WhatsApp calls in accent text, "Cancel" a separate rounded row, the page dimmed behind, nothing clipped.
+- pass (A, H): no new ported source; no new class reached by name (no keep rule); every Rust call stays behind `Rust.init`.
+- open: nothing verified on hardware (long-press timing, haptics, TalkBack).

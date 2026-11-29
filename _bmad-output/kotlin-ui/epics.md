@@ -1399,7 +1399,7 @@ drives the redraw. Not harness-caused (the first composition was always fine and
 | X.2 | Share cards rendered with Takumi (birthday card first), Contacts | round 16, round 17 | done (round 17: static and animated cards, sheet, share/save; optics and GIF playback split into X.2b) |
 | X.2b | Glass optics of the animated card (owner's "light bending as the GIFs' signature": lens sweep, rim glint, refraction following the squash) and one-shot GIF playback in the Card Studio preview; bigger preview (R18-F1) | round 18 | done (round 18 step 6, 2026-11-17; Evidence in the X.2b section) |
 | X.3 | Readable text on accent and photo backgrounds (owner, 2026-11-17: "white text on a light background is unreadable") | round 19 (`plans/round-19.md`) | done (round 19). Next planner: E8 R1 |
-| X.4 | Open owner follow-ups (share sheet leftovers, glass "Delete" contrast, owner decisions on short codes and "Ara") | round 20 (`plans/round-20.md`) | in-progress (planned 2026-11-19 at `fedbd29`). Next planner after X.4: E8 R1 |
+| X.4 | Open owner follow-ups (share sheet leftovers, glass "Delete" contrast, owner decisions on short codes and "Ara") | round 20 (`plans/round-20.md`) | **done (round 20)**; evidence under X.4 below. Next planner: E8 R1 |
 
 ### X.1 WhatsApp photo fallback avatar
 - **X.1a (round 15, step 5) done:** `rosty_app_core::people` (`people.json`, ops `people.upsert|lookup|plan|snapshot`, fixtures
@@ -1748,6 +1748,31 @@ salmon "Delete" on blue-violet glass).
    - Contacts card "Ara": a tap calls at once over the cellular line (WhatsApp only when the contact has no cellular
      number); a long press, or the chevron, opens the call-source sheet.
    - WhatsApp notification preview default: keep "name and preview" (already the 7b default; no change).
+
+**Evidence (round 20, closed in step x4-s7, 2026-11-29).**
+- Commits (branch `ui-overhaul`): `11ad204f` plan; `03c4f326` disk and a button menu over a sheet no longer dims;
+  `53b00c1f` Card Studio toggle probe; `6714d4b7` destructive labels on glass reach 3:1; `fc1ca6e5` Rust `number_kind`,
+  `caller_id.kind`; `cc1ead30` Phone shows short and emergency codes as dialled; `7f378eb1` Contacts "Call" calls at once,
+  chevron or long press opens the call-source sheet. Step 7 itself is uncommitted at the time of writing (checklists,
+  `WaPreviewDefaultTest`, `plans/e6-status.md` note, this block).
+- Tests: `MenuOverSheetScrimTest`, `CardStudioToggleShapeTest`, `ControlsToggleShapeTest`, destructive-contrast test,
+  Rust `number_kind` and `short_codes_and_service_numbers_match_exactly`, Phone and Contacts call tests, and the new
+  `WaPreviewDefaultTest` (default is `NameAndPreview`; no Messages source change, noted in `plans/e6-status.md`).
+- PNGs opened in step 7: `contacts/x2-share-still-menu-light` (sheet keeps its light surface, white thumb, only the page
+  above the sheet is grey, menu rows unclipped), `contacts/x4-studio-toggle-dark` (white capsule thumb on grey track, nothing
+  under the back button), `catalog/e1.6-buttons-dark` ("Delete" over the stripes now reads on a darker navy glass capsule),
+  `phone/x4-emergency-recents-light` ("112 Emergency", "155 Outgoing", named rows unchanged, list clear of the tab bar),
+  `contacts/x4-call-source-sheet-light` (Call sheet: numbers, WhatsApp voice and video, separate Cancel row, page dimmed).
+  No layout defects found; no fix rounds opened.
+- Gate: `cargo fmt --all --check`, `cargo clippy --profile checks` (gate package set, `--all-targets`, only the existing
+  `rosty_app_core` warnings), `cargo check --release -p rosty_android --target aarch64-linux-android` and
+  `bash scripts/kotlin-ui-check.sh` all EXIT 0 ("ALL GREEN", orphan goldens none).
+- Release APKs: contacts 28,197,881 B (26.9 MiB); phone plain 28,596,961 B (27.3 MiB); phone firebase 29,008,577 B
+  (27.7 MiB). `dexdump`: `Ldev/rosty/core/RustNative;` present in the Contacts and Phone dex; the Phone dex keeps the
+  `caller_id.kind` op name and the `short_code` serial name and `NumberKindAnswer` descriptor (R8 renames the classes,
+  which is intended; nothing reached by name besides `RustNative`).
+- Disk: 6.1 GB free before and after; app build dirs removed after the APKs were measured.
+- Open: nothing verified on hardware.
 
 ## E6. Messages including WhatsApp (`:messages`)
 

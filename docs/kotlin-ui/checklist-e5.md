@@ -229,3 +229,17 @@ light and dark golden and the opened PNGs. Targets: 4.5:1 body, 3:1 large text a
 - pass (platform): no Rust before `Rust.init`, no new class reached by name (no keep rule); `RustNative` confirmed kept in the
   Phone release APK with `dexdump`.
 - open: nothing verified on hardware.
+
+# X.4 checklist record: short and emergency codes (round 20 step 7)
+
+Sections D, F and H of `.claude/skills/convx-motion-compose/references/checklist.md` over the Phone screens the X.4.3a
+change touches. Method: Rust unit tests (`number_kind`, `short_codes_and_service_numbers_match_exactly`, op
+`caller_id.kind`), Kotlin tests and the opened PNGs. No device run.
+
+- pass (rule): 3 to 5 digit short codes get no name lookup; an emergency number is shown as dialled with the subtitle
+  "Emergency" (`rosty_core` `number_kind`, `is_emergency`).
+- pass (recents): opened `phone/x4-emergency-recents-light`: "112" with "Emergency", "155" with "Outgoing", named contacts
+  unchanged; filter chips scroll off the edge as designed; the list ends well above the floating tab bar, nothing under it.
+- pass (platform): `RustNative` and the new `caller_id.kind` model serializers are kept in the Phone release APK (dexdump,
+  recorded in the X.4 evidence in `_bmad-output/kotlin-ui/epics.md`); no Rust before `Rust.init`.
+- open: nothing verified on hardware.

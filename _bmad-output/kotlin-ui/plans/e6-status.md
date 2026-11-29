@@ -492,3 +492,8 @@ need a `wa_sync` outbox action); Status updates are not stored offline.
   `wa_sync` memory-only and lazy, media live in RAM, and the first start after the update deletes the old files once
   (`WaPlaintextMigration`). The offline outbox and offline reading listed above no longer survive a restart or a lock.
 - Round 19 step 3: goldens changed because of the `:design` `onAccent` fix (filled controls now read navy on the dark accent, ink on red/green fills); re-record Messages shots (`:messages:recordRoborazziPlainRelease`) after merging.
+
+## X.4.3c (2026-11-29): WhatsApp preview default
+
+Verified: `WaPreviewMode.DEFAULT` is `NameAndPreview` (`notify/WaPreviews.kt`); a new one-line test
+`WaPreviewDefaultTest` pins it. No Messages source change needed.

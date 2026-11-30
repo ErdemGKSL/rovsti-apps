@@ -1400,7 +1400,7 @@ drives the redraw. Not harness-caused (the first composition was always fine and
 | X.2b | Glass optics of the animated card (owner's "light bending as the GIFs' signature": lens sweep, rim glint, refraction following the squash) and one-shot GIF playback in the Card Studio preview; bigger preview (R18-F1) | round 18 | done (round 18 step 6, 2026-11-17; Evidence in the X.2b section) |
 | X.3 | Readable text on accent and photo backgrounds (owner, 2026-11-17: "white text on a light background is unreadable") | round 19 (`plans/round-19.md`) | done (round 19). Next planner: E8 R1 |
 | X.4 | Open owner follow-ups (share sheet leftovers, glass "Delete" contrast, owner decisions on short codes and "Ara") | round 20 (`plans/round-20.md`) | **done (round 20)**; evidence under X.4 below. Next planner: E8 R1 |
-| X.5 | Turkish words from Rust on the contact card ("On WhatsApp", "Turkey", "Work") and the cut "Open in Android Contacts" row at fs2, seen in the X.4 shots | round 21 step 1 (`plans/round-21.md`) | in-progress |
+| X.5 | Turkish words from Rust on the contact card ("On WhatsApp", "Turkey", "Work") and the cut "Open in Android Contacts" row at fs2, seen in the X.4 shots | round 21 step 1 (`plans/round-21.md`) | done (step 1; seen again in the step 8 gate) |
 
 ### X.1 WhatsApp photo fallback avatar
 - **X.1a (round 15, step 5) done:** `rosty_app_core::people` (`people.json`, ops `people.upsert|lookup|plan|snapshot`, fixtures
@@ -2099,14 +2099,21 @@ Round 1 plan: `_bmad-output/kotlin-ui/plans/round-21.md` (base `53832390`).
 
 | Story | Title | Round | Status |
 |---|---|---|---|
-| E8.1 | Release build types, signing from env, versionCode scheme, ABI policy | R1 | in-progress (round 21 step 2; build types, signing env, versionCode, arm64 already in place; scripts still GPUI) |
+| E8.1 | Release build types, signing from env, versionCode scheme, ABI policy | R1 | done (round 21 step 2; release build types, signing from env, versionCode 100+n, arm64 only; `build-apks.sh` and `check-apk.sh` run in step 8, evidence below)
 | E8.2 | R8 and resource shrinking with minimal keep rules | R1 | done (round 21 step 3: `check<Variant>R8Keeps`, `R8MappingTest`, dexdump step in `check-apk.sh`; device row in `acceptance.md`) |
 | E8.3 | Baseline profiles and the Macrobenchmark module | R1 | done (round 21 step 4: hand-written profiles for the apps, :design and :map, profileinstaller 1.4.1, `:benchmark` compiled by the gate; device runs in E8.7) |
-| E8.4 | In-place upgrade: migration tests for all apps, data and role checklist | R1 | in-progress (round 21 step 5; per-app `*MigrationTest` exist, `upgrade.md` missing) |
-| E8.5 | Docs: architecture, android.md, CLAUDE.md rules, screenshots, notices audit | R1 | in-progress (round 21 step 7) |
-| E8.7 | Owner device acceptance checklist (runs before removal) | R1 | in-progress (round 21 step 8 writes the checklist; then waits for the owner's sign-off) |
+| E8.4 | In-place upgrade: migration tests for all apps, data and role checklist | R1 | done (round 21 step 5; per-app `*MigrationTest`, `docs/kotlin-ui/upgrade.md`; device update checked in E8.7)
+| E8.5 | Docs: architecture, android.md, CLAUDE.md rules, screenshots, notices audit | R1 | done (round 21 step 7; docs, CLAUDE.md rules, notices audit)
+| E8.7 | Owner device acceptance checklist (runs before removal) | R1 | checklist written, waiting for owner (`docs/kotlin-ui/acceptance.md`, round 21 step 8; owner sign-off line open)
 | E8.6 | Remove the GPUI apps and crates from the default build (only after E8.7 signed off) | R1 | todo (blocked on E8.7 owner sign-off) |
-| E8.8 | targetSdk 37 review | R1 | in-progress (round 21 step 6) |
+| E8.8 | targetSdk 37 review | R1 | done (round 21 step 6; targetSdk review, device row in `acceptance.md`)
+
+**Round 21 step 8 evidence (E8.1-E8.5, E8.8, X.5 done; E8.7 checklist written; E8.6 todo).**
+- Gate: `bash scripts/kotlin-ui-check.sh` EXIT 0 (third run). The first full run failed once on `E513ShotTest` (phone `e5.13-viewer-light.png`, scrim bands differed under full-suite load); that test alone verifies green (`:phone:verifyRoborazziPlainRelease`), and the next full run passed, so it is a flaky shot to watch, not a changed design. Plain `cargo clippy --workspace` fails in the retired GPUI crate `rosty_wa_ui` (`GatewayEvent::Resync` is a struct variant); not fixed on purpose (CLAUDE.md: GPUI crates are retired, the gate's package set excludes them).
+- `cargo check --release -p rosty_android --target aarch64-linux-android` and `-p rosty_ffi` pass inside the gate.
+- `ROSTY_DEV_SIGN=1 scripts/build-apks.sh` (four apps, plain flavor): `rosty-{contacts,phone,messages,stops}-release.apk` of 27, 28, 28 and 27 MB, same signer SHA-256 `5e83e23c...f812` (SDK debug key, no release key on this machine), versionCode 100, arm64-v8a only. Outputs in the step-8 scratchpad `apks/`.
+- `scripts/check-apk.sh` on each: 8 RustNative exports present; dex classes 7015 (contacts, 19 required descriptors), 8156 (messages, 28), 7505 (phone, 26), 6024 (stops, 22); `baseline.prof` and `baseline.profm` present in all four; each prints UNSIGNED-FOR-RELEASE (debug certificate), so `--require-release` fails here by design and is an item in `docs/kotlin-ui/acceptance.md` for the owner-signed build.
+- Next planner: E8.6 (remove GPUI) waits for the owner's sign-off line in `docs/kotlin-ui/acceptance.md`; do not start it before.
 
 ### E8.1 Release builds
 - AC1 `assembleRelease` for the four apps with the release keystore from env (`scripts/signing.sh` style; when `ANDROID_STORE_PASSWORD` or the keystore file is absent, as on the agent machine where `gpuiforge.json` points at `/home/erdem/...`, `assembleRelease` signs with the debug key and `check-apk.sh` prints `UNSIGNED-FOR-RELEASE`); versionCode

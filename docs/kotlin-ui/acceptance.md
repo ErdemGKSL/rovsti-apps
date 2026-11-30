@@ -22,6 +22,33 @@ Steps: install the release APK, force-stop, open it cold, open Settings, Diagnos
 `UnsatisfiedLinkError`/`ClassNotFoundException` when the Rust version line is missing; the usual cause is a class that is
 looked up by name and lost its keep rule (`docs/kotlin-ui/toolchain.md`, R8 keep proof).
 
+## All apps (E8.7 AC1)
+
+Run once per app unless a row says otherwise (Contacts, Phone, Messages, Stops).
+
+- [ ] Handoff between apps: all four APKs carry the same signer (`scripts/check-apk.sh` prints the same fingerprint), the
+  signature permission `dev.rosty.permission.HANDOFF` is granted, and links between the apps open the right screen.
+- [ ] Permission revocation (ARCH 7.5): for each app revoke every permission and special access of its row in ARCH 7.5 one
+  by one, return to the app each time: a banner or Setup row names the missing grant, no crash, other features keep working.
+- [ ] Turkish vs English (ARCH 12): switch the phone language to Turkish and to English; every label, date and the Rust
+  words on the contact card are in the phone language; note any English word left in Turkish mode. Decision written here:
+  .
+- [ ] Liquid glass is visible: the tab bar, the context menu, the popover, a sheet and the toast refract and blur what is
+  behind them (not a flat grey fill) in light and dark theme; Reduce transparency (system setting) switches to flat glass.
+- [ ] 120 Hz: the phone is at 120 Hz (`dumpsys display`); scrolling a long list, opening a menu and a sheet and the tab
+  switch feel smooth, no dropped frames while the glass is over moving content.
+- [ ] Text selection toolbar and magnifier work in every text field of the app.
+- [ ] IME on HyperOS: opening the keyboard in a text field keeps the field and the send button above it (no double lift,
+  no gap; fields use `imeOverlapPadding`), closing it returns the layout; check with the floating and the one-handed keyboard.
+- [ ] Cold start without `UnsatisfiedLinkError`: install the release APK, force-stop, open cold; Settings, Diagnostics shows
+  the Rust version (the E8.2 table above); `adb logcat` has no `UnsatisfiedLinkError` or `NoSuchMethodError`.
+- [ ] `bash scripts/check-apk.sh --require-release <apk>` passes for each of the four release APKs signed with the owner key
+  (the agent machine can only produce debug-signed ones, which fail this check on purpose).
+- [ ] In-place update over the GPUI build keeps data (`upgrade.md`): role still held, WhatsApp still linked, scheduled SMS
+  still fires, trip resumes.
+
+Result: .
+
 ## Contacts
 
 ### X.2: Card Studio on a number-named contact
@@ -62,6 +89,38 @@ that `AnimatedImageDrawable` plays smoothly under the real compositor, or that c
    clip) and ends on the clean card. Save puts the same GIF in Pictures/Rosty.
 
 Result (date, phone, Android version, pass or fail, what looked wrong): .
+
+## Phone
+
+E8.7 AC1, run with the release-signed Phone update installed over the GPUI build. Write date, phone, Android version and
+pass or fail under each item.
+
+- [ ] Incoming call on the lock screen: lock the phone, call it from another phone. The full-screen call screen appears over
+  the lock screen with Answer and Decline; answering and declining both work, the screen turns off afterwards.
+- [ ] Revocation (ARCH 7.5): in system settings revoke full-screen intent, then exact alarms, then the dialer role, then
+  Contacts permission, one at a time. After each, return to Phone: Setup shows the matching row, the rest of the app keeps
+  working, nothing crashes. Grant it again: the row disappears on resume.
+- [ ] Call-back reminder fires on time (exact alarm granted), and again after a reboot (`BootReceiver`).
+- [ ] WhatsApp call audio keeps playing with the screen off (`wa-call-audio.md`).
+- [ ] Handoff: from Contacts and Messages, "Call" opens Phone with the number filled in (same signer, `HANDOFF` permission).
+
+Result: .
+
+## Messages
+
+E8.7 AC1, release-signed Messages update.
+
+- [ ] SMS role: Messages asks for `ROLE_SMS`, an SMS arrives and shows in the thread and in the notification, a reply sends.
+  Revoke the role: the "make default" row appears and the provider is read-only; grant it again and sending works.
+- [ ] FCM wake (firebase flavor): force-stop the app, send a WhatsApp message to the linked number; the notification arrives
+  within a few seconds and opens the thread. Without the firebase flavor the gateway poll still delivers it.
+- [ ] Scheduled SMS fires under Doze: schedule one a few minutes ahead, lock the phone, leave it still. It is sent on time
+  with exact alarms granted; with the grant revoked the inexact-window note shows and it is still sent.
+- [ ] Text selection toolbar and magnifier: in the composer long-press a word: the handles, magnifier and Cut/Copy/Paste
+  toolbar appear, the caret moves where the finger is; the same in a received message (selection in a bubble).
+- [ ] Voice note record and location send ask for their permission at first use only; refusing keeps the screen usable.
+
+Result: .
 
 ## Stops
 
@@ -146,6 +205,16 @@ are listed with what each one costs in the [decision record](decisions/stops-map
 
 Still above 8.3 ms after all four: fill in the numbers in the decision record and open it.
 
+### E8.7 AC1: trip and alarm under Doze, map pan
+
+- [ ] Trip under Doze: start a trip with an alarm at the destination, lock the phone and leave it still for 10 minutes
+  (or `adb shell dumpsys deviceidle force-idle`): the trip keeps recording and the alarm rings at the destination, the
+  trip notification stays.
+- [ ] Revocation: revoke background location, then exact alarms: Stops names the missing grant and keeps the map usable.
+- [ ] Map pan and pinch feel smooth at 120 Hz with the controls floating over the full-screen map (numbers in E7.13 AC2).
+
+Result: .
+
 ## Cold start with and without the baseline profile (E8.3)
 
 Run `StartupBenchmark` per app on the phone (`docs/kotlin-ui/toolchain.md`, Performance) and fill in the median
@@ -166,3 +235,7 @@ The only API 37 change that can alter run-time behaviour ([decision](decisions/t
 2. A trip alarm (Stops) with the screen off plays its sound at the set time.
 
 If either is silent, set `RostySdk.TARGET` back to 36 and reopen the decision record.
+
+## Sign-off
+
+Owner sign-off: ____ (name, date). E8.6 (removing the GPUI apps) starts only after this line is filled.

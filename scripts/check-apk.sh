@@ -72,6 +72,12 @@ for APK in "${APKS[@]}"; do
   mkdir -p "$dir"
   unzip -q -o "$APK" "lib/arm64-v8a/librosty_ffi.so" -d "$dir"
   bash scripts/check-ffi-exports.sh "$dir/lib/arm64-v8a/librosty_ffi.so"
+  # E8.8: 16 KB page size. Every LOAD segment of the library must be aligned to at least 0x4000 (Android 15+ devices with
+  # 16 KB pages refuse to load a 4 KB aligned library), and the APK must be zip-aligned for 16 KB pages.
+  while read -r align; do
+    (( align >= 0x4000 )) || { echo "$name: librosty_ffi.so LOAD segment aligned to $align (< 16384)" >&2; exit 1; }
+  done < <(llvm-readelf -lW "$dir/lib/arm64-v8a/librosty_ffi.so" | awk '$1 == "LOAD" { print $NF }')
+  "$BT/zipalign" -c -P 16 4 "$APK" || { echo "$name: not 16 KB zip-aligned (zipalign -P 16)" >&2; exit 1; }
 
   # dexdump: what the JVM and the system look up by name must be in the dex under that name.
   unzip -q -o "$APK" 'classes*.dex' -d "$dir"

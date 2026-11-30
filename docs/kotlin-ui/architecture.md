@@ -103,7 +103,7 @@ stay in `dev.rosty.<app>`.
 | Item | Value | Reason |
 |---|---|---|
 | minSdk | 34 | Same as every GPUI app (`apps/*/gpuiforge.json` `min_sdk`); `crates/rosty_android/kotlin/dev/rosty/bridge/MediaShare.kt:13` already assumes it. Gives `RenderEffect` (31) and AGSL `RuntimeShader` (33) on every device (`references/glass.md` 1). |
-| targetSdk | 36 | Same as the GPUI apps today, so the runtime behaviour (foreground service types, exact alarms, full-screen intent rules) does not change during the rewrite. Bumping to 37 is story E8.8, after parity. |
+| targetSdk | 37 | Bumped in round 21 (E8.8) after the API 37 review: no code change was needed, `lintRelease` and unit tests are green, the 16 KB page size already holds. Only background audio hardening needs owner-device proof ([decisions/targetsdk-37.md](decisions/targetsdk-37.md), [acceptance.md](acceptance.md)). It was 36 until then, as in the GPUI apps. |
 | compileSdk | 37 | Required by the Compose BOM 2026.09 libraries ([toolchain.md](toolchain.md)). Convx also compiles against 37 (Convx `app/build.gradle.kts:32`). |
 | Compose | BOM 2026.09.00, foundation text (`TextFieldState`), animation, ui-graphics | `libs.versions.toml` |
 | Navigation | Navigation 3 (`androidx.navigation3` runtime + ui) | section 5.1 |

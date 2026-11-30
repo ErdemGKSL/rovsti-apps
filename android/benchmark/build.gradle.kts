@@ -13,7 +13,7 @@ android {
 
     defaultConfig {
         minSdk = 34
-        targetSdk = 36
+        targetSdk = 37 // keep equal to RostySdk.TARGET
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // The tests read the package under test from here (Target.kt).
         testInstrumentationRunnerArguments["rosty.target"] = "dev.rosty." + targetPath.removePrefix(":")

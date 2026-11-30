@@ -157,3 +157,12 @@ Run `StartupBenchmark` per app on the phone (`docs/kotlin-ui/toolchain.md`, Perf
 | Contacts | | | |
 | Messages | | | |
 | Stops | | | |
+
+## Background audio on targetSdk 37 (E8.8)
+
+The only API 37 change that can alter run-time behaviour ([decision](decisions/targetsdk-37.md)). On the phone:
+
+1. With Phone in the background and the screen off, a WhatsApp call from another phone rings and can be answered.
+2. A trip alarm (Stops) with the screen off plays its sound at the set time.
+
+If either is silent, set `RostySdk.TARGET` back to 36 and reopen the decision record.

@@ -2,5 +2,5 @@
 object RostySdk {
     const val COMPILE = 37
     const val MIN = 34
-    const val TARGET = 36
+    const val TARGET = 37
 }

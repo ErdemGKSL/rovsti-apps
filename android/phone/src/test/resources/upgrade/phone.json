@@ -1,0 +1,84 @@
+{
+  "app": "phone",
+  "applicationId": "dev.rosty.phone",
+  "components": [
+    {
+      "kind": "activity",
+      "name": "dev.rosty.phone.MainActivity",
+      "exported": true
+    },
+    {
+      "kind": "activity-alias",
+      "name": "dev.rosty.phone.WaHandoff",
+      "exported": true
+    },
+    {
+      "kind": "service",
+      "name": "dev.rosty.phone.RostyInCallService",
+      "exported": true
+    },
+    {
+      "kind": "receiver",
+      "name": "dev.rosty.phone.CallActionReceiver",
+      "exported": false
+    },
+    {
+      "kind": "receiver",
+      "name": "dev.rosty.phone.VoicemailReceiver",
+      "exported": true
+    },
+    {
+      "kind": "receiver",
+      "name": "dev.rosty.bridge.CallReminderReceiver",
+      "exported": false
+    },
+    {
+      "kind": "provider",
+      "name": "dev.rosty.bridge.RostyShareProvider",
+      "exported": false,
+      "authorities": "dev.rosty.phone.rostyshare"
+    }
+  ],
+  "prefs": [
+    "gpui-notifications",
+    "rosty_bridge",
+    "rosty_call_reminders",
+    "rosty_phone_settings"
+  ],
+  "channels": [
+    {
+      "id": "incoming",
+      "importance": 4
+    },
+    {
+      "id": "ongoing",
+      "importance": 2
+    },
+    {
+      "id": "reminders",
+      "importance": 3
+    },
+    {
+      "id": "wa_calls",
+      "importance": 4
+    },
+    {
+      "id": "wa_missed",
+      "importance": 3
+    }
+  ],
+  "droppedPrefs": {
+    "gpui-notifications": "GPUI host's pending-notification store (dev.gpui.android.NotificationStore); the Kotlin app posts through PlatformChannels and keeps no such file"
+  },
+  "dataFiles": [
+    "prefs.json",
+    "call-notes.json",
+    "wa-calls.json",
+    "wa-calls-forgotten.json",
+    "whatsapp-link.json"
+  ],
+  "roleComponents": [
+    "dev.rosty.phone.MainActivity",
+    "dev.rosty.phone.RostyInCallService"
+  ]
+}

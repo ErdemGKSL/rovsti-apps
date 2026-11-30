@@ -1,0 +1,42 @@
+{
+  "app": "contacts",
+  "applicationId": "dev.rosty.contacts",
+  "components": [
+    {
+      "kind": "activity",
+      "name": "dev.rosty.contacts.MainActivity",
+      "exported": true
+    },
+    {
+      "kind": "receiver",
+      "name": "dev.rosty.bridge.BirthdayReminderReceiver",
+      "exported": false
+    },
+    {
+      "kind": "provider",
+      "name": "dev.rosty.bridge.RostyShareProvider",
+      "exported": false,
+      "authorities": "dev.rosty.contacts.rostyshare"
+    }
+  ],
+  "prefs": [
+    "rosty_birthday_reminders",
+    "rosty_bridge"
+  ],
+  "channels": [
+    {
+      "id": "birthdays",
+      "importance": 3
+    }
+  ],
+  "dataFiles": [
+    "contacts-prefs.json",
+    "contacts-trash.json",
+    "whatsapp-link.json"
+  ],
+  "providers": [
+    "dev.rosty.contacts.people",
+    "dev.rosty.contacts.walink",
+    "dev.rosty.contacts.rostyshare"
+  ]
+}

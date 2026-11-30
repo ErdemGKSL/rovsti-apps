@@ -35,6 +35,9 @@ class MergedManifest private constructor(
         val authorities: String? get() = attributes["authorities"]
     }
 
+    /** The `package` attribute of `<manifest>`: the application id in the merged manifest of an app module. */
+    val packageName: String by lazy { root.getAttribute("package") }
+
     /** `android:name` of each `<uses-permission>` (also `uses-permission-sdk-23`). */
     val usesPermissions: Set<String> by lazy {
         children(root, "uses-permission", "uses-permission-sdk-23").mapNotNull { it.android("name") }.toSet()

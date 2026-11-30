@@ -8,6 +8,8 @@ import dev.rosty.core.model.messages.ScheduleLoadRequest
 import dev.rosty.core.model.messages.VoiceSpeed
 import dev.rosty.core.ops.NativeMessagesOps
 import dev.rosty.core.ops.NativeWaOps
+import dev.rosty.testing.MergedManifest
+import dev.rosty.testing.UpgradeGolden
 import dev.rosty.wa.WaLinkStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -38,6 +40,38 @@ class MessagesMigrationTest {
 
     private fun resource(path: String): ByteArray =
         checkNotNull(javaClass.getResourceAsStream("/migration/$path")) { "missing $path" }.readBytes()
+
+    private val golden = UpgradeGolden.load(javaClass, "messages")
+    private val manifest = MergedManifest.parse(File(System.getProperty("rosty.mergedManifest")!!))
+
+    /** E8.4: the files this test migrates are the ones the GPUI app wrote, and the four SMS role components survive. */
+    @Test fun theGoldenNamesTheMigratedFilesAndTheSmsRoleComponents() {
+        assertEquals(files.map { it.substringAfter('/') }.sorted(), golden.dataFiles.sorted())
+        val roleActions =
+            mapOf(
+                "dev.rosty.messages.MainActivity" to "android.intent.action.SENDTO",
+                "dev.rosty.messages.SmsDeliverReceiver" to "android.provider.Telephony.SMS_DELIVER",
+                "dev.rosty.messages.MmsWapPushReceiver" to "android.provider.Telephony.WAP_PUSH_DELIVER",
+                "dev.rosty.messages.HeadlessSmsSendService" to "android.intent.action.RESPOND_VIA_MESSAGE",
+            )
+        for ((name, action) in roleActions) {
+            val c = manifest.component(name)
+            assertTrue("$name: $action", c.filters.any { action in it.actions })
+        }
+        assertEquals(
+            "android.permission.BROADCAST_SMS",
+            manifest.component("dev.rosty.messages.SmsDeliverReceiver").attributes["permission"],
+        )
+        assertEquals(
+            "android.permission.BROADCAST_WAP_PUSH",
+            manifest.component("dev.rosty.messages.MmsWapPushReceiver").attributes["permission"],
+        )
+        assertEquals(
+            "android.permission.SEND_RESPOND_VIA_MESSAGE",
+            manifest.component("dev.rosty.messages.HeadlessSmsSendService").attributes["permission"],
+        )
+        assertEquals(golden.roleComponents.sorted(), roleActions.keys.sorted())
+    }
 
     @Test fun theCopiedFixturesEqualTheRustOnes() {
         val dirs = File(System.getProperty("rosty.rustFixtureDirs")!!)

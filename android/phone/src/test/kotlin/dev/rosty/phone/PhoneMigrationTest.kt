@@ -6,6 +6,8 @@ import dev.rosty.core.model.phone.DirRequest
 import dev.rosty.core.model.phone.PrefsSaveRequest
 import dev.rosty.core.ops.NativePhoneOps
 import dev.rosty.core.ops.NativeWaOps
+import dev.rosty.testing.MergedManifest
+import dev.rosty.testing.UpgradeGolden
 import dev.rosty.wa.WaLinkStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -41,6 +43,20 @@ class PhoneMigrationTest {
 
     private fun resource(path: String): ByteArray =
         checkNotNull(javaClass.getResourceAsStream("/migration/$path")) { "missing $path" }.readBytes()
+
+    private val golden = UpgradeGolden.load(javaClass, "phone")
+    private val manifest = MergedManifest.parse(File(System.getProperty("rosty.mergedManifest")!!))
+
+    /** E8.4: the files this test migrates are the ones the GPUI app wrote, and the role holder components survive. */
+    @Test fun theGoldenNamesTheMigratedFilesAndTheRoleHolderComponents() {
+        assertEquals(files.map { it.substringAfter('/') }.sorted(), golden.dataFiles.sorted())
+        val dialer = manifest.component("dev.rosty.phone.MainActivity")
+        assertTrue(dialer.filters.any { "android.intent.action.DIAL" in it.actions && "tel" in it.schemes })
+        val inCall = manifest.component("dev.rosty.phone.RostyInCallService")
+        assertEquals("android.permission.BIND_INCALL_SERVICE", inCall.attributes["permission"])
+        assertTrue(inCall.filters.any { "android.telecom.InCallService" in it.actions })
+        assertEquals(golden.roleComponents.sorted(), listOf(dialer.name, inCall.name).sorted())
+    }
 
     @Test fun theCopiedFixturesEqualTheRustOnes() {
         val dirs = File(System.getProperty("rosty.rustFixtureDirs")!!)

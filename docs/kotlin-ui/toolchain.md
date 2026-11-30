@@ -57,6 +57,9 @@ four variables above for Gradle; otherwise it builds anyway (`ROSTY_DEV_SIGN=1` 
 `scripts/build-release.sh` is a wrapper of `build-apks.sh phone`. The old gpuiforge scripts live in `scripts/legacy/`
 (`build-gpui-apks.sh`, `check-gpui-apk.sh`) until E8.6.
 
+In-place update over the GPUI apps (same signer, `versionCode` 1 to >= 100), the after-update checks and the rollback:
+[upgrade.md](upgrade.md); `UpgradeIdentityTest` in each app pins the identity.
+
 ## Check script
 
 ```

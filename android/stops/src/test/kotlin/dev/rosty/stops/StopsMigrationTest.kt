@@ -9,6 +9,8 @@ import dev.rosty.stops.data.StopsStore
 import dev.rosty.stops.home.CoreHomeData
 import dev.rosty.stops.home.DEFAULT_TILE_HOST
 import dev.rosty.stops.home.homeStateOf
+import dev.rosty.testing.MergedManifest
+import dev.rosty.testing.UpgradeGolden
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
@@ -44,6 +46,18 @@ class StopsMigrationTest {
 
     private fun resource(path: String): ByteArray =
         checkNotNull(javaClass.getResourceAsStream("/migration/$path")) { "missing $path" }.readBytes()
+
+    private val golden = UpgradeGolden.load(javaClass, "stops")
+    private val manifest = MergedManifest.parse(File(System.getProperty("rosty.mergedManifest")!!))
+
+    /** E8.4: the files this test migrates are the GPUI ones, the trip file among them, and its service is declared. */
+    @Test fun theGoldenNamesTheMigratedFilesAndTheTripFile() {
+        assertEquals(files.values.sorted(), golden.dataFiles.sorted())
+        assertTrue("trip.json" in golden.dataFiles)
+        val trip = manifest.component("dev.rosty.bridge.TripService")
+        assertEquals("location", trip.attributes["foregroundServiceType"])
+        assertEquals(false, trip.exported)
+    }
 
     @Test fun theCopiedFixturesEqualTheRustOnes() {
         val dirs = File(System.getProperty("rosty.rustFixtureDirs")!!)

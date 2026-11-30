@@ -9,6 +9,8 @@ import dev.rosty.core.model.phone.SortBy
 import dev.rosty.core.model.search.NameFormat
 import dev.rosty.core.ops.NativeContactsOps
 import dev.rosty.core.ops.NativeWaOps
+import dev.rosty.testing.MergedManifest
+import dev.rosty.testing.UpgradeGolden
 import dev.rosty.wa.WaLinkStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -32,6 +34,21 @@ class ContactsMigrationTest {
 
     private fun resource(path: String): ByteArray =
         checkNotNull(javaClass.getResourceAsStream("/migration/$path")) { "missing $path" }.readBytes()
+
+    private val golden = UpgradeGolden.load(javaClass, "contacts")
+    private val manifest = MergedManifest.parse(File(System.getProperty("rosty.mergedManifest")!!))
+
+    /** E8.4: the files this test migrates are the GPUI ones, and the people provider keeps its authority and guard. */
+    @Test fun theGoldenNamesTheMigratedFilesAndThePeopleProviderAuthority() {
+        assertEquals(
+            listOf("contacts-prefs.json", "contacts-trash.json", "whatsapp-link.json"),
+            golden.dataFiles.sorted(),
+        )
+        val provider = manifest.component("dev.rosty.contacts.people.PeopleProvider")
+        assertEquals("dev.rosty.contacts.people", provider.authorities)
+        assertEquals("dev.rosty.permission.READ_PEOPLE", provider.attributes["readPermission"])
+        assertTrue("dev.rosty.contacts.people" in golden.providers)
+    }
 
     @Test fun theCopiedFixturesEqualTheRustOnes() {
         val dirs = File(System.getProperty("rosty.rustFixtureDirs")!!)

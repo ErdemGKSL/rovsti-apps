@@ -1,0 +1,71 @@
+{
+  "app": "stops",
+  "applicationId": "dev.rosty.stops",
+  "components": [
+    {
+      "kind": "activity",
+      "name": "dev.rosty.stops.MainActivity",
+      "exported": true
+    },
+    {
+      "kind": "service",
+      "name": "dev.rosty.bridge.TripService",
+      "exported": false
+    },
+    {
+      "kind": "receiver",
+      "name": "dev.rosty.bridge.TripWatchdogReceiver",
+      "exported": false
+    },
+    {
+      "kind": "activity",
+      "name": "dev.rosty.bridge.AlarmActivity",
+      "exported": false
+    },
+    {
+      "kind": "receiver",
+      "name": "dev.rosty.bridge.TripAlarmReceiver",
+      "exported": false
+    },
+    {
+      "kind": "receiver",
+      "name": "dev.rosty.stops.BootReceiver",
+      "exported": false
+    },
+    {
+      "kind": "provider",
+      "name": "dev.rosty.bridge.RostyShareProvider",
+      "exported": false,
+      "authorities": "dev.rosty.stops.rostyshare"
+    }
+  ],
+  "prefs": [
+    "rosty_alarm",
+    "rosty_bridge",
+    "rosty_trip"
+  ],
+  "channels": [
+    {
+      "id": "trip",
+      "importance": 2
+    },
+    {
+      "id": "trip_alarm_v2",
+      "importance": 4
+    },
+    {
+      "id": "trip_problem",
+      "importance": 4
+    }
+  ],
+  "dataFiles": [
+    "stops-prefs.json",
+    "trip.json",
+    "saved.json",
+    "history.json",
+    "gtfs.json"
+  ],
+  "droppedChannels": {
+    "trip_alarm": "deleted by TripAlarm on first use; the GPUI build already replaced it with trip_alarm_v2"
+  }
+}

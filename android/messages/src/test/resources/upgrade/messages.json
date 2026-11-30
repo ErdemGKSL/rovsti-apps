@@ -1,0 +1,94 @@
+{
+  "app": "messages",
+  "applicationId": "dev.rosty.messages",
+  "components": [
+    {
+      "kind": "activity",
+      "name": "dev.rosty.messages.MainActivity",
+      "exported": true
+    },
+    {
+      "kind": "activity-alias",
+      "name": "dev.rosty.messages.WaHandoff",
+      "exported": true
+    },
+    {
+      "kind": "receiver",
+      "name": "dev.rosty.messages.SmsDeliverReceiver",
+      "exported": true
+    },
+    {
+      "kind": "receiver",
+      "name": "dev.rosty.messages.MmsWapPushReceiver",
+      "exported": true
+    },
+    {
+      "kind": "service",
+      "name": "dev.rosty.messages.HeadlessSmsSendService",
+      "exported": true
+    },
+    {
+      "kind": "receiver",
+      "name": "dev.rosty.bridge.ReplyReceiver",
+      "exported": false
+    },
+    {
+      "kind": "receiver",
+      "name": "dev.rosty.bridge.ScheduledSmsReceiver",
+      "exported": false
+    },
+    {
+      "kind": "receiver",
+      "name": "dev.rosty.bridge.MessageReminderReceiver",
+      "exported": false
+    },
+    {
+      "kind": "receiver",
+      "name": "dev.rosty.bridge.SmsStatusReceiver",
+      "exported": false
+    },
+    {
+      "kind": "receiver",
+      "name": "dev.rosty.bridge.MmsResultReceiver",
+      "exported": false
+    },
+    {
+      "kind": "receiver",
+      "name": "dev.rosty.messages.BootReceiver",
+      "exported": false
+    },
+    {
+      "kind": "provider",
+      "name": "dev.rosty.bridge.MmsFileProvider",
+      "exported": false,
+      "authorities": "dev.rosty.messages.mmsfiles"
+    }
+  ],
+  "prefs": [
+    "rosty_bridge",
+    "rosty_message_reminders",
+    "rosty_scheduled_sms"
+  ],
+  "channels": [
+    {
+      "id": "message_reminders",
+      "importance": 3
+    },
+    {
+      "id": "messages",
+      "importance": 4
+    }
+  ],
+  "dataFiles": [
+    "messages-prefs.json",
+    "drafts.json",
+    "scheduled.json",
+    "whatsapp-link.json"
+  ],
+  "roleComponents": [
+    "dev.rosty.messages.MainActivity",
+    "dev.rosty.messages.SmsDeliverReceiver",
+    "dev.rosty.messages.MmsWapPushReceiver",
+    "dev.rosty.messages.HeadlessSmsSendService"
+  ]
+}

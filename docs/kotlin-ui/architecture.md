@@ -400,7 +400,8 @@ The new APKs are **updates of the installed GPUI apps**: same `applicationId`, s
 `ANDROID_KEY_PASSWORD`), higher `versionCode` (GPUI builds are `versionCode 1`, `apps/*/platforms/android/app/build.gradle.kts`;
 the Kotlin apps start at 100 and use `100 + build number`). An update keeps the app's private storage, its
 default-app role and its granted permissions. Debug builds are signed with the debug key and therefore cannot
-upgrade a release install; acceptance on the owner's phone uses release builds.
+upgrade a release install; acceptance on the owner's phone uses release builds. The update steps, the after-update
+checks and the rollback note are in [upgrade.md](upgrade.md); the identity tests pin them (E8.4).
 
 | What | Today (GPUI) | Kotlin apps | Action |
 |---|---|---|---|

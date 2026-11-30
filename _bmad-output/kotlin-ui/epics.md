@@ -2115,6 +2115,8 @@ Round 1 plan: `_bmad-output/kotlin-ui/plans/round-21.md` (base `53832390`).
 - `scripts/check-apk.sh` on each: 8 RustNative exports present; dex classes 7015 (contacts, 19 required descriptors), 8156 (messages, 28), 7505 (phone, 26), 6024 (stops, 22); `baseline.prof` and `baseline.profm` present in all four; each prints UNSIGNED-FOR-RELEASE (debug certificate), so `--require-release` fails here by design and is an item in `docs/kotlin-ui/acceptance.md` for the owner-signed build.
 - Next planner: E8.6 (remove GPUI) waits for the owner's sign-off line in `docs/kotlin-ui/acceptance.md`; do not start it before.
 
+**Round 22 (2026-11-30, plan `plans/round-22.md`, base `95b00f0c`):** re-verified E8.1-E8.5, E8.8 done in code; the sign-off line in `docs/kotlin-ui/acceptance.md` is still blank, so E8.7 stays waiting for the owner and E8.6 stays blocked. No agent work left: the planner returned done=true.
+
 ### E8.1 Release builds
 - AC1 `assembleRelease` for the four apps with the release keystore from env (`scripts/signing.sh` style; when `ANDROID_STORE_PASSWORD` or the keystore file is absent, as on the agent machine where `gpuiforge.json` points at `/home/erdem/...`, `assembleRelease` signs with the debug key and `check-apk.sh` prints `UNSIGNED-FOR-RELEASE`); versionCode
   `100 + build number` (> GPUI's 1); arm64-v8a only in release.

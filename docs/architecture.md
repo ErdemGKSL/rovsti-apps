@@ -1,6 +1,14 @@
 # Architecture
 
+> **The UI is the Kotlin apps.** The screens are Jetpack Compose in `android/` (Phone, Messages, Contacts, Stops), and the
+> GPUI UI described below is retired. The current architecture, module map and rules are in
+> [kotlin-ui/architecture.md](kotlin-ui/architecture.md). Sections marked **Historical (GPUI, retired; removed in E8.6)**
+> stay only until E8.6 deletes the code they describe. The domain decisions (AD-ST, AD-SA, AD-SX, AD-CT, AD-MSG, AD-WA),
+> the WhatsApp gateway and the pure-Rust crates stay true. The only JNI crate the apps use is `rosty_ffi`.
+
 ## Why GPUI on Android works here
+
+**Historical (GPUI, retired; removed in E8.6).**
 
 Upstream GPUI (Zed) supports only macOS, Windows, Linux and the web. Three community
 efforts add Android:
@@ -21,6 +29,10 @@ The pinned rev is `d6c8412` (2026-10-25). It includes `gpui_android` and
 against `cc05989`, and its shader validation still passes on this rev.
 
 ## Layers
+
+**Historical (GPUI, retired; removed in E8.6)** for the `apps/*`, `rosty_ui`, `liquid_glass_kit`, `rosty_wa_ui` and
+`rosty_android` JNI parts of the text input notes, the diagram and the JNI seam and async bullets below. The pure-core,
+map tile and storage bullets still apply.
 
 Text input: every text box in every app is `rosty_ui::field::TextField`, drawn on top of
 `rosty_core::text_edit::EditBuffer`. The buffer owns text, selection and composing range

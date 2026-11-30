@@ -37,6 +37,13 @@
 - The GPUI apps (`apps/*`) are retired: the Kotlin apps under `android/` are the product. Never fix, extend or
   build `apps/*`; if they stop compiling, run Rust checks on the other packages (the close gate's package set).
 
+- Kotlin UI rules (`android/`, `docs/kotlin-ui/architecture.md`): (a) every pushed page has the standard top-left glass
+  back button and the tab bar never collapses into a lone gear; (b) every Rust call waits for `Rust.init`, never call
+  `RustNative` before it (start-up `UnsatisfiedLinkError`); (c) text fields use `imeOverlapPadding`, never `imePadding` or
+  `windowInsetsPadding(WindowInsets.ime)` (the HyperOS phone resizes the window too); (d) release builds use R8, so any class
+  reached by name (JNI, reflection, manifest meta-data) needs a keep rule, checked with dexdump in `scripts/check-apk.sh`.
+  The only JNI crate the apps use is `rosty_ffi`; the `rosty_android` rules above stay until E8.6 removes it.
+
 Checks before you finish:
 
 ```

@@ -115,6 +115,31 @@ SOFTWARE.
 - Used for: the WhatsApp vault's system prompt (`BiometricPrompt` with a `CryptoObject`, `:platform` `vault/`); the
   prompt needs a `FragmentActivity`, which every app's activity now is. Pinned in `gradle/libs.versions.toml`.
 
+## AndroidX, Compose, Kotlin and other Apache-2.0 runtime libraries (audit E8.5)
+
+Licence: Apache-2.0.
+
+Audited against `./gradlew :phone:dependencies --configuration plainReleaseRuntimeClasspath` (and the firebase flavor, Messages,
+Stops and Contacts release classpaths), group level. All of these are Apache-2.0 and are used unmodified; the licence text is in
+"Apache License 2.0" below. Robolectric, Roborazzi, JUnit and the Compose UI test artifacts are test-only and not shipped.
+
+- AndroidX (`androidx.*`: activity, annotation, appcompat, arch.core, collection, compose.*, concurrent, core, customview,
+  emoji2, lifecycle, navigation3, navigationevent, resourceinspection, room, savedstate, sqlite, startup, tracing,
+  versionedparcelable, vectordrawable, viewpager, window, work): Copyright The Android Open Source Project.
+- JetBrains Compose Multiplatform artifacts (`org.jetbrains.compose.*`, `org.jetbrains.androidx.*`), Kotlin standard library and
+  kotlinx (`org.jetbrains.kotlin`, `org.jetbrains.kotlinx`: coroutines, serialization, collections-immutable):
+  Copyright JetBrains s.r.o. and respective authors.
+- Okio (`com.squareup.okio`): Copyright Square, Inc. Pulled in by Coil.
+- Coil 3 (`io.coil-kt.coil3`): see "Coil" below.
+- Accompanist (`com.google.accompanist`), Guava (`com.google.guava`), Error Prone annotations, JSpecify and `javax.inject`:
+  Copyright Google LLC and contributors (`javax.inject`: The JSR-330 authors).
+- Compose Reorderable (`sh.calvin.reorderable`): see "Compose Reorderable" below.
+- Firebase Cloud Messaging, Google Play services base and the transport library (`com.google.firebase`, `com.google.android.gms`,
+  `com.google.android.datatransport`): linked only in the optional `firebase` product flavor of Phone and Messages (wake pushes);
+  the plain flavor has none of them. They are distributed under the Android Software Development Kit and Google APIs terms and
+  Apache-2.0 where their POM says so.
+- Not used, so no notice: Flamingo, MeloX-Android and BitChord (the Convx code adapted from them was not ported, see "Convx").
+
 ## Apache License 2.0
 
 The Apache-licensed files above keep their own copyright and licence notices in their headers.

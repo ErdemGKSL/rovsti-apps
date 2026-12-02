@@ -2126,6 +2126,8 @@ Round 1 plan: `_bmad-output/kotlin-ui/plans/round-21.md` (base `53832390`).
 - Repo guard: `git ls-files | grep -E '^(apps/|crates/(rosty_ui|rosty_wa_ui|liquid_glass_kit|rosty_android)/)'` is empty; `grep -rln gpui Cargo.toml Cargo.lock scripts` is empty. The only remaining `gpui` strings in `*.kts`/`*.toml` are the comments and the `gpuiManifest` test property in `android/{phone,messages}/build.gradle.kts` (they point to the frozen fixtures in `platform/src/test/resources/gpui-frozen`) and the historical skill template `.claude/skills/liquid-glass-gpui/templates/Cargo.toml`; no package, dependency or workspace member.
 - Open: E8.7 only (device run and the sign-off line in `docs/kotlin-ui/acceptance.md`).
 
+**Round 24 (2026-12-02, plan `plans/round-24.md`, base `bdd9315c`):** owner message "gpui sil tamam, tmm denerim bi ara" re-checked against the code: no `apps/`, no GPUI crates or deps, `no_gpui.rs` guard in place, so E8.6 stays done. E8.7 (owner device run, blank sign-off line) is the only open story and needs the owner's phone. No agent work left: the planner returned done=true.
+
 ### E8.1 Release builds
 - AC1 `assembleRelease` for the four apps with the release keystore from env (`scripts/signing.sh` style; when `ANDROID_STORE_PASSWORD` or the keystore file is absent, as on the agent machine where `gpuiforge.json` points at `/home/erdem/...`, `assembleRelease` signs with the debug key and `check-apk.sh` prints `UNSIGNED-FOR-RELEASE`); versionCode
   `100 + build number` (> GPUI's 1); arm64-v8a only in release.

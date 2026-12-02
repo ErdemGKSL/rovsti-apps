@@ -26,14 +26,14 @@ class NoMediaPermissionTest {
     }
 
     @Test fun theAppManifestsDeclareNone() {
-        val apps = File("../../apps").takeIf { it.isDirectory }
+        val roots =
+            listOf("phone", "messages", "contacts", "stops").map { File("../$it/src/main") } +
+                File("src/test/resources/gpui-frozen")
         val manifests =
-            apps
-                ?.walkTopDown()
-                ?.filter {
-                    it.name == "AndroidManifest.xml" && "/build/" !in it.path
-                }?.toList()
-                .orEmpty()
+            roots
+                .filter { it.isDirectory }
+                .flatMap { root -> root.walkTopDown().filter { it.name == "AndroidManifest.xml" }.toList() }
+        assertTrue("found only ${manifests.size} manifests", manifests.size >= 4)
         val hits = manifests.filter { banned.containsMatchIn(it.readText()) }.map { it.path }
         assertEquals(emptyList<String>(), hits)
     }

@@ -85,7 +85,7 @@ class HandoffPermissionsTest {
         )
 
     private fun fromManifest(app: String): List<String> {
-        val file = File("../../apps/$app/platforms/android/app/src/main/AndroidManifest.xml")
+        val file = File("src/test/resources/gpui-frozen/$app/AndroidManifest.xml")
         val doc =
             DocumentBuilderFactory.newInstance().apply { isNamespaceAware = true }.newDocumentBuilder().parse(
                 file,
@@ -130,7 +130,7 @@ class HandoffPermissionsTest {
 
     @Test fun gpuiforgePermissionsAreAllInTheList() {
         for (app in apps) {
-            val json = JSONObject(File("../../apps/$app/gpuiforge.json").readText())
+            val json = JSONObject(File("src/test/resources/gpui-frozen/$app/gpuiforge.json").readText())
             val forge = mutableSetOf<String>()
 
             fun walk(o: Any?) {

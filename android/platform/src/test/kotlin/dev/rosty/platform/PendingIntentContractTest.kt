@@ -6,16 +6,16 @@ import org.junit.Test
 import java.io.File
 
 /**
- * A `PendingIntent` armed by the GPUI build (a reminder, a scheduled SMS, the trip alarm or watchdog, a notification
+ * A `PendingIntent` armed by the GPUI build (frozen in `gpui-frozen/bridge-intent-constants.txt`) (a reminder, a scheduled SMS, the trip alarm or watchdog, a notification
  * action) survives the update and fires into the Kotlin build. It finds its receiver only if the intent action and the
- * extra keys are the same strings. This test reads both source trees as text and compares the string constants, so a
+ * extra keys are the same strings. This test reads the frozen GPUI constants and the `:platform` source as text and compares the string constants, so a
  * rename in `:platform` fails here before it silently drops somebody's reminder.
  *
  * It looks at every `const val ... = "literal"` whose name starts with ACTION or EXTRA, plus the four reply-action
  * constants that were renamed in the port (`ACTION_REPLY` is `ReplyActions.REPLY`), in the files listed below.
  */
 class PendingIntentContractTest {
-    private val gpui = File("../../crates/rosty_android/kotlin/dev/rosty/bridge")
+    private val frozen = File("src/test/resources/gpui-frozen/bridge-intent-constants.txt")
     private val port = File("src/main/kotlin/dev/rosty/platform")
 
     /** GPUI source -> the `:platform` files that now own its constants. */
@@ -35,12 +35,24 @@ class PendingIntentContractTest {
     private fun literals(file: File): Map<String, String> =
         constant.findAll(file.readText()).associate { it.groupValues[1] to it.groupValues[2] }
 
-    private fun gpuiContract(file: String): Map<String, String> =
-        literals(File(gpui, file)).filterKeys { it.startsWith("ACTION") || it.startsWith("EXTRA") }
+    /** The frozen GPUI constants: lines `File.kt NAME="value"` (see gpui-frozen/README.md). */
+    private val frozenLines: Map<String, Map<String, String>> by lazy {
+        frozen
+            .readLines()
+            .filter { it.isNotBlank() }
+            .map { line ->
+                val (file, rest) = line.split(' ', limit = 2)
+                val (name, value) = rest.split('=', limit = 2)
+                Triple(file, name, value.removeSurrounding("\""))
+            }.groupBy({ it.first }, { it.second to it.third })
+            .mapValues { it.value.toMap() }
+    }
 
-    @Test fun theGpuiSourcesAreThere() {
-        assertTrue("run from android/platform: ${gpui.absolutePath}", gpui.isDirectory)
-        for (name in contract.keys) assertTrue(name, File(gpui, name).isFile)
+    private fun gpuiContract(file: String): Map<String, String> = frozenLines[file].orEmpty()
+
+    @Test fun theFrozenGpuiConstantsAreThere() {
+        assertTrue("run from android/platform: ${frozen.absolutePath}", frozen.isFile)
+        for (name in contract.keys) assertTrue(name, gpuiContract(name).isNotEmpty())
     }
 
     @Test fun everyGpuiActionAndExtraStringSurvivesInPlatform() {

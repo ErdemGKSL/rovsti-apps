@@ -77,8 +77,8 @@ android {
                 it.inputs.dir(platformRes).withPropertyName("manifestExpectations")
                 // The GPUI manifest is the other expectation: every component the GPUI app declared must survive.
                 val gpuiManifest =
-                    rootProject.projectDir.parentFile.resolve(
-                        "apps/messages/platforms/android/app/src/main/AndroidManifest.xml",
+                    rootProject.projectDir.resolve(
+                        "platform/src/test/resources/gpui-frozen/messages/AndroidManifest.xml",
                     )
                 it.systemProperty("rosty.gpuiManifest", gpuiManifest.absolutePath)
                 it.inputs.file(gpuiManifest).withPropertyName("gpuiManifest")

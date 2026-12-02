@@ -12,6 +12,11 @@ import org.junit.Assert.assertTrue
 
 /**
  * E8.4: what an in-place update from the GPUI build must keep. The golden file `upgrade/<app>.json` is generated once
+ * and is now frozen: it was generated before E8.6 deleted the GPUI apps and `crates/rosty_android`, so it is never
+ * regenerated (`scripts/gen-upgrade-golden.py` needs the deleted sources). Its inputs live on in
+ * `platform/src/test/resources/gpui-frozen/`.
+ *
+ * Originally:
  * from the GPUI side by `scripts/gen-upgrade-golden.py` (gpuiforge.json application id, the ejected host manifest's
  * components, the SharedPreferences and notification channel names the GPUI host and bridge used) plus the hand-written
  * keys that name every deliberate change (`droppedPrefs`, `droppedChannels`, `renamed`, `droppedComponents`).

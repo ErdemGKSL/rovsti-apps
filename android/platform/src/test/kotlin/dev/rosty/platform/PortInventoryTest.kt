@@ -6,13 +6,16 @@ import org.junit.Test
 import java.io.File
 
 /**
- * `docs/kotlin-ui/platform-port.md` is the source of truth for deleting the GPUI Kotlin (E8.6). Every file under
- * `crates/rosty_android/kotlin/dev/rosty/bridge/` needs a row in its "Bridge files" table, and every row needs a
+ * `docs/kotlin-ui/platform-port.md` is the source of truth for deleting the GPUI Kotlin (E8.6). Every file the bridge directory had
+ * (`gpui-frozen/bridge-files.txt`, frozen from `crates/rosty_android/kotlin/dev/rosty/bridge/`) needs a row in its "Bridge files" table, and every row needs a
  * status the plan allows. A new bridge file without a row fails here.
  */
 class PortInventoryTest {
     private val doc = File("../../docs/kotlin-ui/platform-port.md")
-    private val bridge = File("../../crates/rosty_android/kotlin/dev/rosty/bridge")
+    private val bridgeFiles = File("src/test/resources/gpui-frozen/bridge-files.txt")
+
+    /** The `*.kt` names the bridge directory had when it was deleted (frozen, see gpui-frozen/README.md). */
+    private fun bridgeNames(): List<String> = bridgeFiles.readLines().filter { it.endsWith(".kt") }
 
     private fun bridgeRows(): List<List<String>> {
         val lines = doc.readLines()
@@ -32,14 +35,14 @@ class PortInventoryTest {
     }
 
     @Test fun everyBridgeFileHasARow() {
-        val files = bridge.listFiles { f -> f.extension == "kt" }!!.map { it.name }.sorted()
-        assertTrue("no bridge files found at ${bridge.absolutePath}", files.isNotEmpty())
+        val files = bridgeNames().sorted()
+        assertTrue("no bridge files found at ${bridgeFiles.absolutePath}", files.isNotEmpty())
         val rows = bridgeRows().map { it[0].trim('`') }
         assertEquals(emptyList<String>(), files - rows.toSet())
     }
 
     @Test fun noRowNamesAFileThatNeverExisted() {
-        val files = bridge.listFiles { f -> f.extension == "kt" }!!.map { it.name }.toSet()
+        val files = bridgeNames().toSet()
         val rows = bridgeRows().map { it[0].trim('`') }
         assertEquals(emptyList<String>(), rows.filterNot { it in files })
         assertEquals("a file has two rows", rows.size, rows.toSet().size)

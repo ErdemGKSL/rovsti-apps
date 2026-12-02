@@ -243,3 +243,5 @@ Owner sign-off: ____ (name, date). E8.6 (removing the GPUI apps) starts only aft
 Owner decision, 2026-12-02: E8.6 may start now, before the device run ("gpui sil tamam, denerim bi ara"). The GPUI apps
 and crates are **deleted**, not moved to `legacy/`. The device checklist above stays open: the owner runs it later and
 fills the sign-off line then.
+
+E8.6 done (round 23 step 6, 2026-12-02): the GPUI apps and crates are gone from the repository, the full gate and the four release APKs are green (evidence in `_bmad-output/kotlin-ui/epics.md`). Rollback: a GPUI APK can be built from commit `d46d90a9` (the last commit that still has `apps/*`); the in-place upgrade path is in `upgrade.md`. E8.7, the device run, is the only open item.

@@ -10,8 +10,8 @@ cd "$ROOT"
 # shellcheck source=android-env.sh
 source scripts/android-env.sh
 
-# Rust crates the Kotlin apps use (the GPUI apps and crates are deleted).
-RUST_PKGS=(-p rosty_core -p rosty_app_core -p rosty_geo -p rosty_tiles -p rosty_wa_proto -p rosty_wa_client -p rosty_android -p rosty_ffi)
+# Host Rust runs the whole workspace (GPUI and rosty_android are deleted; services/wa_gateway included: cold
+# clippy 58 s + test 4.5 min on this box, warm much less, so the gate keeps the full workspace).
 
 step() {
   local name="$1"; shift
@@ -39,11 +39,8 @@ gradle() {
 
 if [[ -z "${SKIP_RUST:-}" ]]; then
   step "cargo fmt --check" cargo fmt --all --check
-  step "cargo test --profile checks (Kotlin-facing crates)" cargo test --profile checks "${RUST_PKGS[@]}"
-  if [[ -f crates/rosty_android/Cargo.toml ]]; then
-    step "cargo check --release rosty_android aarch64-linux-android" \
-      cargo check --release --target aarch64-linux-android -p rosty_android
-  fi
+  step "cargo clippy --workspace --profile checks" cargo clippy --workspace --all-targets --profile checks -- -D warnings
+  step "cargo test --workspace --profile checks" cargo test --workspace --profile checks
   step "cargo check --release rosty_ffi aarch64-linux-android" \
     cargo check --release --target aarch64-linux-android -p rosty_ffi
   # With Gradle the exports are checked on the packaged release APK libraries (check-apk.sh); Rust-only runs

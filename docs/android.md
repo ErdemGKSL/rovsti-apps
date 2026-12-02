@@ -49,8 +49,7 @@ cd apps/phone && gpuiforge platform eject android
 
 The project now lives in `apps/phone/platforms/android` and is owned by us. Then:
 
-1. Copy `crates/rosty_android/kotlin/dev/rosty/bridge/RostyBridge.kt` into the
-   app module, and add `proguard-rosty.pro` to its R8 rules.
+1. (Obsolete: the GPUI bridge and `crates/rosty_android` were deleted in E8.6; the Kotlin apps use `android/platform` and `rosty_ffi`.)
 2. Add an `Application` subclass that calls
    `RostyBridge.install(this)` (no `System.loadLibrary`; `MainActivity.onCreate` calls `RostyBridge.attachNative()`), and register it in the manifest.
 3. Add the role components listed in [architecture.md](architecture.md#what-each-app-needs-from-android).

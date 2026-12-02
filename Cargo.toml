@@ -23,7 +23,6 @@ unwrap_used = "warn"
 rosty_app_core = { path = "crates/rosty_app_core" }
 rosty_core = { path = "crates/rosty_core" }
 rosty_ffi = { path = "crates/rosty_ffi" }
-rosty_android = { path = "crates/rosty_android" }
 rosty_geo = { path = "crates/rosty_geo" }
 rosty_tiles = { path = "crates/rosty_tiles" }
 rosty_wa_proto = { path = "crates/rosty_wa_proto" }

@@ -3113,19 +3113,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "rosty_android"
-version = "0.1.0"
-dependencies = [
- "futures",
- "jni",
- "log",
- "rosty_core",
- "rosty_wa_proto",
- "serde_json",
- "thiserror 2.0.21",
-]
-
-[[package]]
 name = "rosty_app_core"
 version = "0.1.0"
 dependencies = [

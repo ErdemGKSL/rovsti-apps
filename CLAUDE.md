@@ -11,8 +11,7 @@
 - Rust style follows `.claude/skills/rust-best-practices`.
 - Keep domain logic in platform-free crates (`rosty_core`, `rosty_geo`) with unit
   tests. GPUI and JNI code stay thin.
-- Android-only code goes through `rosty_android`. Every function there must compile
-  on desktop and return `Error::Unsupported` there.
+- `rosty_android` was deleted in r23-s3; Android platform glue is Kotlin (`android/platform`), JNI is `rosty_ffi` only.
 - Apps are GPUiForge binary packages: `src/main.rs`, no `[lib]`, no `[[bin]]`.
 - Everything is local except WhatsApp, which runs on the user's gateway
   (`services/wa_gateway`). Apps reach it only through `rosty_wa_client`. A
@@ -33,13 +32,13 @@
   `RustNative` before it (start-up `UnsatisfiedLinkError`); (c) text fields use `imeOverlapPadding`, never `imePadding` or
   `windowInsetsPadding(WindowInsets.ime)` (the HyperOS phone resizes the window too); (d) release builds use R8, so any class
   reached by name (JNI, reflection, manifest meta-data) needs a keep rule, checked with dexdump in `scripts/check-apk.sh`.
-  The only JNI crate the apps use is `rosty_ffi`; the `rosty_android` rules above stay until E8.6 removes it.
+  The only JNI crate the apps use is `rosty_ffi`.
 
 Checks before you finish:
 
 ```
 cargo fmt --all && cargo clippy --workspace --all-targets --profile checks && cargo test --workspace --profile checks
-cargo check --release -p rosty_android --target aarch64-linux-android
+cargo check --release -p rosty_ffi --target aarch64-linux-android
 ```
 
 `scripts/kotlin-ui-check.sh` is the full gate and runs **release builds only** (host Rust uses `--profile checks`, Gradle

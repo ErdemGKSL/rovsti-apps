@@ -11,6 +11,8 @@ keep `dev.rosty.bridge.<Name>` (ARCH 7.2); `FqcnTest` lists the ones ported so f
 `ScheduledSmsReceiver`, `SmsStatusReceiver`, `BirthdayReminderReceiver`, `AlarmActivity`, `TripAlarmReceiver`, `TripService`,
 `TripWatchdogReceiver`. `RostyShareProvider` is the E3.8a share provider (ported to `platform/files/RostyShareProvider.kt`).
 
+The GPUI bridge was deleted in E8.6 (round 23, last commit with it d46d90a9). The table below is the historical record, checked against `gpui-frozen/bridge-files.txt`.
+
 ## Bridge files (`crates/rosty_android/kotlin/dev/rosty/bridge/`)
 
 | Source | Destination | Step | Status |

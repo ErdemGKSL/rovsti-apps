@@ -239,3 +239,7 @@ If either is silent, set `RostySdk.TARGET` back to 36 and reopen the decision re
 ## Sign-off
 
 Owner sign-off: ____ (name, date). E8.6 (removing the GPUI apps) starts only after this line is filled.
+
+Owner decision, 2026-12-02: E8.6 may start now, before the device run ("gpui sil tamam, denerim bi ara"). The GPUI apps
+and crates are **deleted**, not moved to `legacy/`. The device checklist above stays open: the owner runs it later and
+fills the sign-off line then.

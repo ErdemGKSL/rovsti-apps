@@ -2105,7 +2105,7 @@ Round 1 plan: `_bmad-output/kotlin-ui/plans/round-21.md` (base `53832390`).
 | E8.4 | In-place upgrade: migration tests for all apps, data and role checklist | R1 | done (round 21 step 5; per-app `*MigrationTest`, `docs/kotlin-ui/upgrade.md`; device update checked in E8.7)
 | E8.5 | Docs: architecture, android.md, CLAUDE.md rules, screenshots, notices audit | R1 | done (round 21 step 7; docs, CLAUDE.md rules, notices audit)
 | E8.7 | Owner device acceptance checklist (runs before removal) | R1 | checklist written, waiting for owner (`docs/kotlin-ui/acceptance.md`, round 21 step 8; owner sign-off line open)
-| E8.6 | Remove the GPUI apps and crates from the default build (only after E8.7 signed off) | R1 | todo (blocked on E8.7 owner sign-off) |
+| E8.6 | Remove the GPUI apps and crates from the default build (owner released it early on 2026-12-02: delete, not `legacy/`) | R2 | todo (unblocked by the owner decision in `docs/kotlin-ui/acceptance.md`; E8.7 device run stays open) |
 | E8.8 | targetSdk 37 review | R1 | done (round 21 step 6; targetSdk review, device row in `acceptance.md`)
 
 **Round 21 step 8 evidence (E8.1-E8.5, E8.8, X.5 done; E8.7 checklist written; E8.6 todo).**

@@ -53,16 +53,14 @@ APK: `~/Downloads/rosty-phone-release.apk` (signed by `CN=ErdemGKSL`, built with
 | 32 | Answer the waiting call. | The first call is held, the new one is active. Swap back works. | | |
 | 33 | Tap End on the ongoing notification while a second call is ringing. | The active call ends, the waiting call keeps ringing. | | |
 | **H. Performance and logs** | | | | |
-| 34 | Follow `docs/perf/README.md` ("Measuring on the phone"). That needs the separate perf APK from `scripts/perf-build.sh`; it replaces the release APK, so reinstall the release one afterwards. | Table filled in. Idle shows `renders=0`. | | |
-| 35 | Logs: `adb logcat -s Rosty RostyPerf`. Tag `Rosty` shows errors and state changes, `RostyPerf` shows `report ...` lines and call ids. | No phone numbers or contact names appear in either tag. | | |
+| 34 | Scroll Recents and the keypad on the release APK (the GPUI frame-recorder harness was removed in E8.6; Kotlin performance is checked with `android/benchmark`). | No visible jank at the panel refresh rate. | | |
+| 35 | Logs: `adb logcat -s Rosty`. Tag `Rosty` shows errors and state changes and call ids. | No phone numbers or contact names appear in either tag. | | |
 
 ## Reading the logs
 
 * `adb logcat -s Rosty` : app messages. Look for `ongoing-call notification failed` (foreground
-  service refused) and `GPUI stopped; calls are unaffected` (UI died, the call is fine).
-* `adb logcat -s RostyPerf` : one `report scenario=... build_ms p50/p95/p99 ...` line per
-  scenario. Targets are in `docs/perf/README.md`.
-* Share a bug with: `adb logcat -d -s Rosty RostyPerf GPUI AndroidRuntime > rosty.log`.
+  service refused).
+* Share a bug with: `adb logcat -d -s Rosty AndroidRuntime > rosty.log`.
 
 Result: ____ of 35 passed. Tester: ____  Date: ____  Phone / HyperOS version: ____
 

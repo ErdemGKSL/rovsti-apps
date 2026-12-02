@@ -54,8 +54,19 @@ harness, never installed over anything).
 `ROSTY_FLAVOR=firebase` builds the firebase flavor of Phone and Messages) and copies the results to `$ROSTY_OUT_DIR`
 (default `~/Downloads`) as `rosty-<app>-release.apk`. When `scripts/signing.sh` can read the owner's signing env it exports the
 four variables above for Gradle; otherwise it builds anyway (`ROSTY_DEV_SIGN=1` adds `-Prosty.devSign=true`).
-`scripts/build-release.sh` is a wrapper of `build-apks.sh phone`. The old gpuiforge scripts live in `scripts/legacy/`
-(`build-gpui-apks.sh`, `check-gpui-apk.sh`) until E8.6.
+`scripts/build-release.sh` is a wrapper of `build-apks.sh phone`. The old gpuiforge scripts were deleted in E8.6.
+
+### Release key
+
+All four apps are signed with one key: `~/ownCloud/Personal/rovsti/rovsti-release.jks`, alias `rovsti`, certificate
+`CN=Rovsti throwaway, O=Rovsti, C=TR`, SHA-256 `df5123f5d10c3608ad257e43e927c7abb39a8198233a90a7bb818985e68d8fc5`. It
+was made on the Windows PC on 2026-11-03 and the apps on the phone carry it, so APKs from any machine must use it or
+Android refuses the update as a package conflict. `scripts/signing.sh` (sourced by the build scripts) loads
+`ANDROID_STORE_PASSWORD` / `ANDROID_KEY_PASSWORD` from `signing.env` beside it, never printing them. Override the key
+with `ROSTY_SIGNING_DIR` (folder with `rovsti-release.jks` + `signing.env`), or `ROSTY_SIGNING_ENV` / `ROSTY_KEYSTORE` /
+`ROSTY_KEY_ALIAS`. The older Linux key (2026-10-27, SHA-256 `01bd06dd...89c1bb4`, in `~/.config/rovsti`) cannot update
+the installed apps. Check the key of an installed app: `adb pull "$(adb shell pm path dev.rosty.phone | head -1 | cut -d: -f2)" installed.apk`,
+then `apksigner verify --print-certs installed.apk` (the same works on any APK).
 
 In-place update over the GPUI apps (same signer, `versionCode` 1 to >= 100), the after-update checks and the rollback:
 [upgrade.md](upgrade.md); `UpgradeIdentityTest` in each app pins the identity.
@@ -76,11 +87,11 @@ delegates to it) checks per APK: application id (`dev.rosty.catalog|contacts|pho
 `librosty_ffi.so`. The gate builds with `-Prosty.devSign=true` and runs it without `--require-release`.
 
 Order (fail fast, prints `FAILED: <step>` and the command): `cargo fmt --all --check`,
-`cargo test --profile checks -p rosty_core -p rosty_app_core -p rosty_geo -p rosty_tiles -p rosty_wa_proto -p rosty_wa_client -p rosty_android -p rosty_ffi`,
-`cargo check --release --target aarch64-linux-android -p rosty_android` (and `-p rosty_ffi`), then in `android/`:
+`cargo test --profile checks -p rosty_core -p rosty_app_core -p rosty_geo -p rosty_tiles -p rosty_wa_proto -p rosty_wa_client -p rosty_ffi`,
+`cargo check --release --target aarch64-linux-android -p rosty_ffi`, then in `android/`:
 `spotlessCheck lintRelease testReleaseUnitTest :phone:testPlainReleaseUnitTest :phone:testFirebaseReleaseUnitTest :core-bridge:testRustBridge assembleRelease verifyRoborazziRelease :phone:verifyRoborazziPlainRelease`,
 then `scripts/check-apk.sh` on the five release APKs (see below) and the orphan-golden check
-(only `spotlessCheck` while no Android module exists). GPUI crates are excluded.
+(only `spotlessCheck` while no Android module exists).
 
 ### R8 keep proof (E8.2)
 

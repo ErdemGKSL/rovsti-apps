@@ -1,68 +1,33 @@
-# Building for Android
+# Android apps
+
+> The apps are Kotlin + Compose (`android/`); the GPUI host, `gpuiforge` and the Rust bridge crate `rosty_android` were
+> deleted in E8.6. The per-app sections below record which Android components each app declares and why; names such as
+> `rosty_android::...`, `RostyBridge` and `apps/<app>/...` are the pre-Kotlin locations, and the same code now lives in
+> `android/platform`, `android/shell`, the app modules and `crates/rosty_ffi`. The UI architecture is in
+> [kotlin-ui/architecture.md](kotlin-ui/architecture.md).
 
 ## One-time setup
 
-1. Rust targets: `rust-toolchain.toml` installs `aarch64-linux-android` and
-   `x86_64-linux-android` on first use.
-2. Android SDK. It is already at `~/Android/Sdk`. Install **platform 36.1+**,
-   build tools and **NDK r29+**:
-
-   ```bash
-   ~/Android/Sdk/cmdline-tools/latest/bin/sdkmanager "platforms;android-36" "build-tools;36.0.0" "ndk;29.0.14206865" "platform-tools"
-   ```
-
-   (Use the NDK 29.x version that `sdkmanager --list` shows.)
-3. Environment, in your shell profile:
-
-   ```bash
-   export ANDROID_HOME=$HOME/Android/Sdk
-   export ANDROID_NDK_HOME=$ANDROID_HOME/ndk/<29.x version>
-   export PATH=$ANDROID_HOME/platform-tools:$PATH
-   ```
-
-4. JDK 17 or newer (the system has 25).
-5. GPUiForge, the packager for gpui-fusion apps:
-
-   ```bash
-   git clone https://github.com/cradiy/gpuiforge ~/src/gpuiforge && cargo install --path ~/src/gpuiforge
-   ```
-
-`scripts/setup-android.sh` runs steps 1, 2 and 5.
+1. Rust targets: `rust-toolchain.toml` installs `aarch64-linux-android` on first use.
+2. Android SDK, build tools and NDK r29+, a JDK 21: `bash scripts/android-setup.sh` (idempotent; see
+   `scripts/android-env.sh` for the variables it exports).
 
 ## Build and run
 
 ```bash
-cd apps/phone && gpuiforge run android
+bash scripts/build-apks.sh phone        # one app, or no argument for all four (release, arm64-v8a, R8)
+bash scripts/check-apk.sh               # application ids, versionCode, signer, JNI exports, R8 keeps
+adb install -r ~/Downloads/rosty-phone-release.apk
 ```
 
-This prompts for an `adb` device. `gpuiforge build android` produces `apps/phone/platforms/android/app/build/outputs/apk/debug/app-debug.apk` (arm64-v8a only).
-GPU logs: `adb logcat -s GPUI`.
-
-## Adding the Rosty Kotlin pieces (eject once per app)
-
-GPUiForge generates the Kotlin host. The dialer and SMS roles need extra
-components, so each app is ejected once:
-
-```bash
-cd apps/phone && gpuiforge platform eject android
-```
-
-The project now lives in `apps/phone/platforms/android` and is owned by us. Then:
-
-1. (Obsolete: the GPUI bridge and `crates/rosty_android` were deleted in E8.6; the Kotlin apps use `android/platform` and `rosty_ffi`.)
-2. Add an `Application` subclass that calls
-   `RostyBridge.install(this)` (no `System.loadLibrary`; `MainActivity.onCreate` calls `RostyBridge.attachNative()`), and register it in the manifest.
-3. Add the role components listed in [architecture.md](architecture.md#what-each-app-needs-from-android).
-
-Later `gpuiforge` builds keep these user-owned files.
+Release builds only; signing, flavors (`plain`, `firebase`) and the full gate (`scripts/kotlin-ui-check.sh`) are in
+[kotlin-ui/toolchain.md](kotlin-ui/toolchain.md). Updating from a GPUI install: [kotlin-ui/upgrade.md](kotlin-ui/upgrade.md).
+Role components every app needs: [architecture.md](architecture.md#what-each-app-needs-from-android).
 
 ## Messages host
 
-`apps/messages/platforms/android` is ejected like Contacts: `gpuiforge.json` has
-`management: manual`, `project-dir: platforms/android`, activity
-`dev.rosty.messages.MainActivity`, `min_sdk` 34 and `target_sdk` 36. The shared Kotlin bridge is a
-Gradle source directory (`crates/rosty_android/kotlin`, added in `app/build.gradle.kts`), not a
-symlink and not a copy. Permissions: the SMS/MMS set, `READ_CONTACTS`, `READ_PHONE_STATE`,
+`android/messages` (activity `dev.rosty.messages.MainActivity`, `minSdk` 34, `targetSdk` 36) uses the shared
+`:platform` and `:shell` modules. Permissions: the SMS/MMS set, `READ_CONTACTS`, `READ_PHONE_STATE`,
 `POST_NOTIFICATIONS`, `ACCESS_NETWORK_STATE`, `INTERNET` (gateway), `SCHEDULE_EXACT_ALARM` and
 `RECEIVE_BOOT_COMPLETED`. There is no foreground service and no battery-optimization request.
 
@@ -115,7 +80,7 @@ addressed to the app's own package, so nothing is dialled without a further tap.
 `RostyBridge.composeSms`: `ACTION_SENDTO smsto:<number>` with the `sms_body` extra. The user
 presses send in their SMS app, so `SEND_SMS` is not needed.
 
-**FCM flavor.** Same as Phone: put `google-services.json` in `apps/messages/platforms/android/app/`.
+**FCM flavor.** Same as Phone: put `google-services.json` in `android/messages/`.
 Only then does `app/build.gradle.kts` apply the Google services plugin, add `firebase-messaging`, the
 source directory `src/firebase/kotlin` and the manifest `src/firebase/AndroidManifest.xml`.
 `RostyMessagingService` calls `WaPush.onMessage(message.data)`; for `kind=message` while the UI is
@@ -123,15 +88,13 @@ not attached it calls `nativeHeadless("wa_digest", {dir, chat})` and renders the
 `MessageNotifications` (AD-MSG5). With the UI attached the app posts from the event stream.
 
 Pure Kotlin (`ComposeRequest`, the Rust answers) has JVM tests in
-`app/src/test/kotlin/dev/rosty/messages`. Build: `gpuiforge build android` in `apps/messages`.
+`app/src/test/kotlin/dev/rosty/messages`. Build: `scripts/build-apks.sh messages`.
 Device checks are in [messages-acceptance.md](messages-acceptance.md).
 
 ## Stops host
 
-`apps/stops/platforms/android` is ejected like Contacts and Messages: `gpuiforge.json` has
-`management: manual`, `project-dir: platforms/android`, activity `dev.rosty.stops.MainActivity`,
-`min_sdk` 34 and `target_sdk` 36. The shared Kotlin bridge is a Gradle source directory
-(`crates/rosty_android/kotlin`), not a copy. Permissions: `ACCESS_FINE_LOCATION`,
+`android/stops` (activity `dev.rosty.stops.MainActivity`, `minSdk` 34, `targetSdk` 36) uses the shared `:platform` and
+`:shell` modules. Permissions: `ACCESS_FINE_LOCATION`,
 `ACCESS_COARSE_LOCATION`, `ACCESS_BACKGROUND_LOCATION`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_LOCATION`, `POST_NOTIFICATIONS`,
 `USE_FULL_SCREEN_INTENT`, `VIBRATE`, `WAKE_LOCK`, `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`,
 `USE_EXACT_ALARM` (Stops is an alarm app; no `SCHEDULE_EXACT_ALARM`), `RECEIVE_BOOT_COMPLETED`,
@@ -201,7 +164,7 @@ old single-destination shape is moved to `trip.legacy.json` and the service is a
 
 Desktop: `ROSTY_STOPS_SIMULATE=1 cargo run -p rosty_stops` feeds synthetic fixes through the same
 headless handler; the simulator starts 2 km left of the midpoint and walks across the diameter to
-the right side, so the alarm rings once. Build on Android: `gpuiforge build android` in `apps/stops`.
+the right side, so the alarm rings once. Build: `scripts/build-apks.sh stops`.
 
 ## WhatsApp push and call audio
 
@@ -217,8 +180,7 @@ The Kotlin side adds three small pieces to the bridge:
   (`USAGE_VOICE_COMMUNICATION`), 16 kHz mono PCM16, 960-sample frames passed as
   base64 through `waAudioStart`, `waAudioStop`, `waMicFrame` and `waPlayFrame`.
   `waAudioStart` sets `AudioManager.MODE_IN_COMMUNICATION` and returns `false`
-  without `RECORD_AUDIO`. Phone declares that permission in `gpuiforge.json` and in
-  the ejected manifest, and asks for it on demand through
+  without `RECORD_AUDIO`. Phone declares that permission in its manifest, and asks for it on demand through
   `permissions::Group::Microphone` (first WhatsApp call, or the "Allow" pill). The
   speaker toggle is `rosty_android::wa::call_audio_speaker`.
 - `WaIncoming`: the incoming WhatsApp call notification, `CallStyle.forIncomingCall`
@@ -242,9 +204,8 @@ The Kotlin side adds three small pieces to the bridge:
   The `wa_push` event then makes Phone fetch `GET /v1/calls`, which puts the call into
   Recents.
 
-Copy `WaPush.kt`, `WaIncoming.kt` and `WaCallAudio.kt` next to `RostyBridge.kt`. Push itself is
-optional and is a separate source set in the Phone host. Put `google-services.json` in
-`apps/phone/platforms/android/app/`. Only when that file exists, `app/build.gradle.kts`
+Push itself is optional and is a separate source set (the `firebase` flavor) of Phone and Messages. Put `google-services.json` in
+`android/phone/`. Only when that file exists, `app/build.gradle.kts`
 applies the `com.google.gms.google-services` plugin, adds `firebase-messaging`, adds
 the source directory `src/firebase/kotlin` and merges `src/firebase/AndroidManifest.xml`.
 Without the file the build is unchanged and no Firebase code is compiled.
@@ -257,7 +218,7 @@ calls `WaPush.onMessage(message.data)`:
 - `kind=call_end`: the ringing notification goes away; a missed call posts the
   `wa_missed` notification.
 - `kind=message`: the `wa_push` event; no message text is in the push, the app fetches it from
-  the gateway. Phone stops there. (In the GPUI host Messages also built the notification with
+  the gateway. Phone stops there. (In the GPUI app Messages also built the notification with
   `nativeHeadless("wa_digest")`; the Kotlin apps do not, see [WhatsApp vault](#whatsapp-vault-kotlin-apps).)
 
 The token is registered once per launch and link; a rotated token is picked up on the
@@ -307,36 +268,6 @@ pieces:
   and (Messages) the `wa:` drafts and mutes; then `vault.wipe_plaintext` deletes the files Rust owns. A run with a
   failure is retried at the next start. Device checks: `_bmad-output/kotlin-ui/plans/wa-vault-device-tests.md`.
 
-## Checks without a device
-
-```bash
-cargo check -p rosty_android --target aarch64-linux-android
-cargo check -p rosty_wa_client --target aarch64-linux-android
-```
-
-Crates with C code (SQLite, ring) need the NDK linker, so a full Android
-`cargo check` of `rosty_messages` needs `ANDROID_NDK_HOME`.
-
-## Text field device checklist
-
-Text fields use the host's native selection UI on Android (see
-[architecture](architecture.md#layers)). The headless shots draw their own chrome, so only
-a device proves this. Check each on Phone, Messages, Contacts and Stops:
-
-- [ ] Tap in the middle of a word: the caret lands there and exactly ONE insertion handle
-      shows (no second teardrop).
-- [ ] Long-press a word: the Android toolbar (Cut, Copy, Paste, Select all) appears with
-      the word selected; dragging a handle shows the magnifier.
-- [ ] Gboard: drag the space bar to move the cursor, and swipe-type over a word in
-      mid-text to replace it.
-- [ ] Autocorrect of a word in the middle of the text replaces only that word.
-- [ ] Paste from the toolbar and from the keyboard clipboard strip.
-- [ ] Stops search: with a long URL pasted, a finger drag pans the text sideways; at the
-      end the page scrolls on.
-- [ ] Messages composer grows to 6 lines, then scrolls inside itself.
-- [ ] Typing in the middle of a full quick reply inserts nothing and the caret stays put.
-- [ ] Secret field (WhatsApp connect key): the toolbar has no Copy or Cut.
-
 ## Contact photos (Phone, story 10.5)
 
 The bridge still moves only strings and ints. `RostyBridge.contactPhoto(uri, size)`
@@ -358,7 +289,7 @@ return `Error::Unsupported` on desktop, where the pill says the action is not av
 
 ## Gallery save and image share (MediaShare.kt)
 
-`MediaShare.kt` (`crates/rosty_android/kotlin/dev/rosty/bridge/`) backs
+`MediaShare.kt` (now in `android/platform`) backs
 `rosty_android::media::save_image_to_gallery` and `share_image`; both return
 `Error::Unsupported` on desktop. Save inserts into `MediaStore.Images` under
 `Pictures/Rosty` with `IS_PENDING`, so no storage permission is needed (minSdk 34). Share

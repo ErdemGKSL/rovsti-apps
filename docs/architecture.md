@@ -1,86 +1,30 @@
 # Architecture
 
-> **The UI is the Kotlin apps.** The screens are Jetpack Compose in `android/` (Phone, Messages, Contacts, Stops), and the
-> GPUI UI described below is retired. The current architecture, module map and rules are in
-> [kotlin-ui/architecture.md](kotlin-ui/architecture.md). Sections marked **Historical (GPUI, retired; removed in E8.6)**
-> stay only until E8.6 deletes the code they describe. The domain decisions (AD-ST, AD-SA, AD-SX, AD-CT, AD-MSG, AD-WA),
-> the WhatsApp gateway and the pure-Rust crates stay true. The only JNI crate the apps use is `rosty_ffi`.
-
-## Why GPUI on Android works here
-
-**Historical (GPUI, retired; removed in E8.6).**
-
-Upstream GPUI (Zed) supports only macOS, Windows, Linux and the web. Three community
-efforts add Android:
-
-| Option | Backend | Liquid glass shaders | Verdict |
-| --- | --- | --- | --- |
-| **gpui-fusion** `gpui_android` + GPUiForge | wgpu (Vulkan, then GLES fallback), hosted in an Android View | **Yes**: the same fork the `liquid-glass-gpui` skill targets | **Chosen** |
-| longbridge/aidant `gpui-mobile` | vendored older wgpu renderer on a Zed rev | No (upstream GPUI has no backdrop shaders) | AGPL, and its example does not build on the git backend yet |
-| Zdroid `gpui_android` (zed-android-port) | wgpu/Vulkan | No | Built for running the Zed editor itself |
-
-Only one GPUI source can exist per build. Because the glass material needs
-gpui-fusion, its own Android backend is the only option that gives both. It covers
-touch, inertial scrolling, IME, clipboard, lifecycle, sharing, notifications,
-foreground data sync, accessibility through AccessKit, and Vulkan with a GLES fallback.
-
-The pinned rev is `d6c8412` (2026-10-25). It includes `gpui_android` and
-`gpui_icons` (Lucide icons as typed GPUI assets). `liquid_glass_kit` was written
-against `cc05989`, and its shader validation still passes on this rev.
+> **The UI is the Kotlin apps.** The screens are Jetpack Compose in `android/` (Phone, Messages, Contacts, Stops). The
+> current UI architecture, module map and rules are in [kotlin-ui/architecture.md](kotlin-ui/architecture.md); questions
+> about screens, glass, motion, text fields or navigation go there. This page keeps the domain decisions (AD-ST, AD-SA,
+> AD-SX, AD-CT, AD-MSG, AD-WA), the WhatsApp gateway and the pure-Rust crates. File paths of the form `apps/<app>/src/...`
+> and `rosty_android::...` inside the AD entries are the pre-Kotlin locations (the GPUI apps and `rosty_android` were
+> deleted in E8.6): the logic now lives in `crates/rosty_app_core`, `rosty_core`, `rosty_geo`, and the Android glue in
+> `android/platform`. The only JNI crate is `rosty_ffi`.
 
 ## Layers
 
-**Historical (GPUI, retired; removed in E8.6)** for the `apps/*`, `rosty_ui`, `liquid_glass_kit`, `rosty_wa_ui` and
-`rosty_android` JNI parts of the text input notes, the diagram and the JNI seam and async bullets below. The pure-core,
-map tile and storage bullets still apply.
-
-Text input: every text box in every app is `rosty_ui::field::TextField`, drawn on top of
-`rosty_core::text_edit::EditBuffer`. The buffer owns text, selection and composing range
-and has no GPUI types, so the logic is tested on the desktop. The old per-app copies
-(`apps/contacts/src/field.rs`, `apps/phone/src/field.rs`) are gone; add new inputs with
-`TextField::new`, `with_input` or `multiline`, never a second `EntityInputHandler`.
-
-Selection chrome. `rosty_ui::field::selection_chrome()` is `Native` on Android and `Drawn`
-everywhere else (`set_selection_chrome(Some(..))` overrides it for tests and the shots).
-- Android (`Native`): the field hands the platform its own selection UI, as an HTML input
-  does. A tap reaches the field as `TextInputFocusEvent`: it focuses, raises the keyboard
-  and puts the caret at the touch point. The host then shows the one native insertion
-  handle. A long press is not claimed, so the host runs its own word selection (locale
-  aware), floating toolbar (Cut, Copy, Paste, Select all), draggable handles and the
-  magnifier while a handle is dragged. Toolbar items arrive as ctrl-a/c/x/v key events,
-  which `TextField::handle_key` already handles. The field draws no handles or menu and
-  never calls `show_insertion`.
-- Desktop and the shots (`Drawn`): the field draws its own teardrop handles and the
-  capsule edit menu (kept inside the field's horizontal bounds).
-- Finger pan: a drag in a field arrives as `ScrollWheelEvent`s. The pure `pan` function
-  moves the horizontal scroll (single line) or vertical scroll (multiline) and reports
-  whether it consumed the delta. At an edge it does not, so the page scrolls on, like a
-  browser. A long URL in Stops search can be panned by finger.
-- Undo and redo: `rosty_core::text_edit::History` (100 steps) records before each edit.
-  Runs of typing and runs of deletes coalesce into one step; paste, cut, newline, a
-  selection replace or a caret jump close the group, and IME composition is one step.
-  Ctrl/Cmd+Z undoes, Ctrl/Cmd+Shift+Z and Ctrl+Y redo. `set` and `clear` from an app
-  reset the history.
-
 ```
-apps/{phone,messages,contacts,stops}  GPUI views, one window per app
+android/{phone,messages,contacts,stops}   Compose apps (one APK each)
+android/{design,shell,platform,people,wa,map}   shared UI kit, app shell, Android glue, people, WhatsApp UI, map painting
+        │  Kotlin calls Rust only after Rust.init
+android/core-bridge ──JNI──▶ crates/rosty_ffi    the one JNI crate (cdylib)
         │
-crates/rosty_ui                   glass components, tab bar, theme, data dirs, text field
-                                   (`rosty_ui::field`, the only IME input handler)
-crates/rosty_core::text_edit      pure edit model behind the field (selection, IME
-                                   composing range, graphemes, UTF-16 offsets; unit tested)
-crates/liquid_glass_kit            glass material (WGSL), springs, tokens
+crates/rosty_app_core             app-level logic of the four apps, no UI, no JNI
+crates/rosty_core::text_edit      pure edit model (selection, IME composing range, graphemes, UTF-16 offsets)
         │
-crates/rosty_wa_ui                shared WhatsApp settings screen (two options)
 crates/rosty_wa_client ═══ HTTP + WebSocket (TLS) ═══▶ services/wa_gateway
         │                                                  owns the whatsapp-rust sessions
 crates/rosty_wa_proto             wire types, connect keys, events, call state (pure,
         │                          shared by the client and the gateway)
 crates/rosty_tiles ═══ HTTPS (rustls) ═══▶ the user's tile server (default tiles.versatiles.org)
         │                          fetch + disk cache of map tiles, used by Stops
-crates/rosty_android ──JNI──▶ kotlin/dev/rosty/bridge/RostyBridge.kt
-        │                           (roles, telecom, Xiaomi settings, services,
-        │                            WaPush, WaCallAudio)
 crates/rosty_core, rosty_geo     pure Rust, no I/O, unit-tested
 ```
 
@@ -88,14 +32,11 @@ crates/rosty_core, rosty_geo     pure Rust, no I/O, unit-tested
   or `rosty_geo`: phone number matching, the alarm state machine, and later thread
   merging and search. The dial keypad's layout budget is `rosty_core::keypad_layout`
   (rects and sizes from viewport, insets and text length); the view only places boxes.
-- **JNI seam.** `gpui_android` keeps its `JavaVM` private, so the Kotlin host passes
-  its own through `RostyBridge.install(app)` and, after the activity loaded the library, `RostyBridge.attachNative()` → `nativeInit`. Rust
-  calls static Kotlin methods that take only strings, ints and bools. Android logic
-  such as RoleManager, Telecom, providers and services lives in Kotlin. Desktop
-  builds return `Error::Unsupported`.
-- **Async.** GPUI runs the UI on Android's main Looper. WhatsApp runs on the
-  gateway; `rosty_wa_client` keeps its event WebSocket on its own thread and
-  `rosty_wa_ui` forwards `GatewayEvent`s to the app through a GPUI task.
+- **JNI seam.** Kotlin loads `librosty_ffi.so` and calls it through `RustNative` (strings in, strings out); every call
+  waits for `Rust.init`. Android logic such as RoleManager, Telecom, providers and services lives in Kotlin
+  (`android/platform`). `rosty_ffi` stays thin.
+- **Async.** The Compose UI runs on the main thread. WhatsApp runs on the gateway; `rosty_wa_client` keeps its event
+  WebSocket on its own thread and the events reach Kotlin through `RustEvents`.
 - **Map tiles.** Stops draws Shortbread vector tiles under its radar map. The logic is pure
   and tested in `rosty_geo::tiles` (slippy math, MVT decoding, styles for colorful and
   eclipse, clipping, the LRU index and fetch queue); the I/O is in `rosty_tiles` (ureq over
@@ -106,7 +47,7 @@ crates/rosty_core, rosty_geo     pure Rust, no I/O, unit-tested
   from the default server, and its tile source is opened with `memory: true`, so nothing is
   written to disk: a tile cache would show which places were shared in chats.
 - **Storage.** Each app keeps its files in its no-backup directory
-  (`rosty_ui::storage::data_dir`). Nothing leaves the device except WhatsApp traffic
+  (`rosty_app_core::storage`). Nothing leaves the device except WhatsApp traffic
   to the user's own gateway, map tile requests to the chosen tile server, and what the
   user chooses to share. Stops caches tiles in `tiles/<server key>/`, one directory per
   server, capped at 128 MiB with least-recently-used eviction. `rosty_tiles::disk_usage` and
@@ -121,13 +62,13 @@ crates/rosty_core, rosty_geo     pure Rust, no I/O, unit-tested
   The payload parser reads vCard, MECARD, `tel:` and `mailto:`.
 
 - **Contacts trash file.** Deleted contacts are kept as drafts in `contacts-trash.json` in the
-  app's data directory (`apps/contacts/src/trash_store.rs`, atomic temp file + rename, size
+  app's data directory (`rosty_app_core::contacts` trash store, atomic temp file + rename, size
   guarded, a damaged file reads as an empty Trash). The model is `rosty_core::contact_trash`:
   30 days, at most 500 entries. Merge deletes are not trashed; select-mode and Clean up deletes are.
 
 ## What each app needs from Android
 
-| App | Role / service | Kotlin components (in the ejected host) |
+| App | Role / service | Kotlin components |
 | --- | --- | --- |
 | Phone | `ROLE_DIALER` | `InCallService` (in-call UI + ringing via full-screen intent), `ACTION_DIAL` activity filter, call log and contacts providers; `RECORD_AUDIO` for WhatsApp calls |
 | Messages | `ROLE_SMS` | `SMS_DELIVER` receiver, `WAP_PUSH_DELIVER` (MMS) receiver, `RESPOND_VIA_MESSAGE` service, `SENDTO`/`SEND` activity filters, inline-reply, scheduled-SMS and boot receivers; one headless JNI call into Rust for cold decisions (AD-MSG4); WhatsApp wakes through optional FCM push and fetches its text through that same call (AD-MSG5); no foreground service |
@@ -138,17 +79,17 @@ crates/rosty_core, rosty_geo     pure Rust, no I/O, unit-tested
 
 - **AD-ST1 Pure first.** The trip session, destination parsing, saved stops, history and
   statistics, prefs, the arriving-soon template, GTFS parsing and the map projection are
-  `rosty_geo` modules with unit tests. Kotlin and GPUI only map.
+  `rosty_geo` modules with unit tests. Kotlin only maps.
 - **AD-ST2 The trip runs headless.** `TripService` owns the location updates and calls
-  `Headless.call("trip_fix", json)` on every fix. Rust (`apps/stops/src/headless.rs`) loads
+  `Headless.call("trip_fix", json)` on every fix. Rust (`rosty_app_core::headless`) loads
   `trip.json`, runs `ActiveTrip::on_fix`, saves, maybe sends the WhatsApp notice, and answers
   `FixOut`. The UI, when attached, gets the same answer as a `trip_status` event, so a trip survives
   the activity being killed. Every change of `trip.json` holds `store::lock()`.
-- **AD-ST3 The alarm needs no GPUI.** `TripAlarm` posts a `CATEGORY_ALARM` full-screen-intent
+- **AD-ST3 The alarm needs no Compose UI.** `TripAlarm` posts a `CATEGORY_ALARM` full-screen-intent
   notification to the native `AlarmActivity` (over the lock screen), plays sound through
   `AlarmSound` and vibrates with alarm usage (each can be switched off in Settings, never both).
   Snooze re-rings through `AlarmManager.setAlarmClock`; a watchdog alarm asks for a fix when none
-  arrived. GPUI draws its own alarm screen only while the app is open. AD-SA1 to AD-SA6 fix the
+  arrived. Compose draws its own alarm screen only while the app is open. AD-SA1 to AD-SA6 fix the
   details: polling curve, retry window, policy, fallback chain, timeout and routing.
 - **AD-SA1 One explicit polling curve** (`rosty_geo::poll`). Interval =
   `slack / (2 * MAX_SPEED_MPS)` clamped to `[MIN_POLL = 3 s, MAX_POLL = 300 s]`, with
@@ -166,12 +107,12 @@ crates/rosty_core, rosty_geo     pure Rust, no I/O, unit-tested
 - **AD-SA3 Alarm policy is Rust data.** `rosty_geo::alarm::AlarmPlan` (volume percent, ramp,
   ring timeout, sound order, vibration pattern) goes to Kotlin inside the start spec (`"alarm"`) and
   is saved with the trip prefs. Kotlin has identical defaults so the alarm rings even if Rust never
-  answered; a cargo contract test (`apps/stops/src/kotlin_contract.rs`) keeps both in sync. The
+  answered; a contract test keeps both in sync. The
   volume target (`volume_target`, at least 80 % of max, never lowering a louder level) and the ramp
   (`ramp_volume`, full loudness within 5 s) are pure functions mirrored in Kotlin.
 - **AD-SA4 Never silent.** Sound sources in order: `user_alarm`, `default_alarm`,
   `default_ringtone`, `default_notification`, `tone` (a `ToneGenerator` on `STREAM_ALARM`; no
-  bundled raw sound because `rosty_android` ships no resources). A null URI, an exception or a
+  bundled raw sound because the platform module ships no resources). A null URI, an exception or a
   `MediaPlayer` `OnErrorListener` callback advances to the next source. Vibration with alarm usage
   runs independently of the sound.
 - **AD-SA5 Ring timeout and guard.** After the ring timeout (10 min) the alarm stops and re-rings
@@ -234,7 +175,7 @@ crates/rosty_core, rosty_geo     pure Rust, no I/O, unit-tested
 - **AD-ST5 Points are local.** A and B each come from the same sources: are `geo:` URIs and maps links (shared, opened or
   pasted), saved stops (a stop is a pair, restoring both points), recent trips and GTFS stops. No geocoding: a link without coordinates is
   refused and nothing is fetched to resolve it. The picking state (A, B, pin menu, drag, the
-  hint line, labels) is the pure `apps/stops/src/pick.rs`; a point without a name is shown as
+  hint line, labels) is the pure `rosty_app_core::stops` pick logic; a point without a name is shown as
   "Point A" / "Point B" and the pair as "A-B 850 m", never as coordinates.
 - **AD-ST6 GTFS is optional and local.** A `.zip` picked with the file picker is parsed on the
   background executor into `gtfs.json` (caps on stops, patterns and rows). It names stops
@@ -263,9 +204,9 @@ crates/rosty_core, rosty_geo     pure Rust, no I/O, unit-tested
   (saved, recent, stop search, stop sheet, shared links through the Confirm sheet, which
   emphasises the open end) refit the view. The idle view is the pair, else your position at
   street level, else the last trip or first saved stop, else the default city. Your position
-  comes from the `stops_location` seam in `rosty_android::location` (last known location plus
+  comes from the `stops_location` seam in `android/platform` (location) (last known location plus
   one fresh fix on request; no background tracking, nothing leaves the phone). All state and
-  label text is the pure, tested `apps/stops/src/pick.rs`; coordinates survive only in the pin
+  label text is the pure, tested `rosty_app_core::stops` pick logic; coordinates survive only in the pin
   menu's and the Confirm sheet's details lines.
 
 The trigger is a diameter crossing (`rosty_geo::crossing`); the earlier radius, ETA and
@@ -298,7 +239,7 @@ The trigger is a diameter crossing (`rosty_geo::crossing`); the earlier radius, 
 
 - **AD-CT1 Pure first.** Draft rules, accounts, the photo crop plan, the handoff payload,
   presence text, a contact's WhatsApp target and the lookup cache are pure (`rosty_core`,
-  `rosty_wa_proto`, `apps/contacts/src/whatsapp.rs`) with unit tests. Kotlin and GPUI only map.
+  `rosty_wa_proto`, `rosty_app_core::contacts`) with unit tests. Kotlin only maps.
 - **AD-CT2 Number-less contacts are Contacts-only.** Phone keeps `pullContacts`; Contacts uses
   `pullContactsAll`, and a draft needs a name or organisation.
 - **AD-CT3 Accounts.** A writable account is `type|name` (empty = phone only), listed from
@@ -327,7 +268,7 @@ The trigger is a diameter crossing (`rosty_geo::crossing`); the earlier radius, 
 - **AD-CT8 `open_contact` one-shot.** A birthday notification starts Contacts with
   `EXTRA_CONTACT_ID`; Kotlin posts one `open_contact {id}` event through the mailbox
   (`deliverOpenContact`, called from `onCreate` and `onNewIntent`, like Messages' open thread).
-  `rosty_android::events::parse_open_contact` reads it; the app opens the card, or keeps the id
+  Kotlin reads it; the app opens the card, or keeps the id
   as `pending_open` until the book has loaded.
 - **AD-CT9 Group tools.** Message group and Email group build one `smsto:` / `mailto:` intent
   (`telecom::compose_group_sms`, `email_group`) from `rosty_core::group_tools` (at most 30
@@ -335,7 +276,7 @@ The trigger is a diameter crossing (`rosty_geo::crossing`); the earlier radius, 
 - **AD-CT10 Round 4 intake and writes.** Contacts receives shared and opened vCards through
   `on_receive_share` (SEND) and `on_open_urls` (VIEW, `content://`, copied to `cacheDir/shared/`
   by `readSharedUri` and read off the UI thread); the manifest filters (`text/x-vcard`,
-  `text/vcard`, `text/directory`) are mirrored in `gpuiforge.json`. `rosty_core::contact_intake`
+  `text/vcard`, `text/directory`) are declared in the app manifest. `rosty_core::contact_intake`
   decides what a file is. Per-contact `CUSTOM_RINGTONE` and `SEND_TO_VOICEMAIL` are written
   through `ContactOptions.kt` (voicemail on asks first). Pinned Home screen shortcuts launch the
   app with `EXTRA_CONTACT_ID` and reuse `open_contact` (AD-CT8). The Favorites order is a list
@@ -361,9 +302,9 @@ The trigger is a diameter crossing (`rosty_geo::crossing`); the earlier radius, 
 
 - **AD-MSG1 Pure first.** SMS wire types, the unified inbox merge, the SMS timeline, the MMS
   PDU codec, OTP, spam rules, the schedule queue, the notification digest and the backup
-  archive are `rosty_core` modules with unit tests. GPUI and Kotlin only map.
+  archive are `rosty_core` modules with unit tests. Kotlin only maps.
 - **AD-MSG2 SMS lives in the provider.** Messages keeps no SMS database. Rust pulls through
-  `rosty_android::sms` (JSON envelopes, off the UI thread) and pulls again on `sms_changed`.
+  the SMS platform code (JSON envelopes, off the UI thread) and pulls again on `sms_changed`.
 - **AD-MSG3 One person, one inbox row.** The key is the contact id when the number matches a
   contact, else the canonical number; a WhatsApp chat joins by its JID's number. Groups never
   merge.
@@ -396,10 +337,9 @@ notification came from.
   reply can be sent and a scheduled SMS can fire with no activity and no UI process. Those
   paths are Kotlin receivers (`SmsDeliverReceiver`, `MmsWapPushReceiver`, `ReplyReceiver`,
   `ScheduledSmsReceiver`). When one needs a decision it calls
-  `RostyBridge.nativeHeadless(kind, json)`, which `apps/messages/src/main.rs` exports with
-  `rosty_android::headless_entry!(headless::handle)`. `System.loadLibrary` from a receiver
-  only runs `JNI_OnLoad`, which registers native methods and does not start GPUI. The handler
-  is plain blocking Rust (`apps/messages/src/headless.rs`): `sms_classify` (spam rules from
+  `RostyBridge.nativeHeadless(kind, json)`, which `rosty_ffi` exports. `System.loadLibrary` from a receiver
+  only runs `JNI_OnLoad`, which registers native methods and does not start the UI. The handler
+  is plain blocking Rust (`rosty_app_core::headless`): `sms_classify` (spam rules from
   `messages-prefs.json` plus passcode detection), `mms_notification`, `mms_retrieved`,
   `mms_send_req`, `wa_digest`, `wa_reply`. The seam stays strings: JSON in, JSON out. **Fallback:**
   if the library cannot be loaded, the symbol is missing, Rust panics or the answer is empty,
@@ -417,12 +357,11 @@ notification came from.
 `RostyInCallService` -> `CallRegistry` posts a `CallStyle.forIncomingCall`
 notification (Decline to `CallActionReceiver`, Answer an activity PendingIntent
 carrying `answer_call_id`, full-screen intent when allowed) before anything else
-happens, so a call is answerable without GPUI. `MainActivity` sets
-`setShowWhenLocked`/`setTurnScreenOn` dynamically while a call is live. Rust draws
-`apps/phone/src/incoming.rs` from the same snapshot and reports its first frame back
+happens, so a call is answerable without the UI. `MainActivity` sets
+`setShowWhenLocked`/`setTurnScreenOn` dynamically while a call is live. The Compose in-call screen reads the same snapshot and reports its first frame back
 (`RostyPerf` log, `docs/spikes/s2-incoming.md`). The native fallback screen
 (`NativeIncoming.kt`) is off unless `CURTAIN_ENABLED` is flipped; it is always the
-error view if GPUI dies while ringing. Telecom rings (the app plays no sound);
+error view if the UI process dies while ringing. Telecom rings (the app plays no sound);
 `ProximityController` blanks the screen at the ear.
 
 Android only grants the dialer and SMS roles to apps that declare all of these
@@ -441,9 +380,8 @@ thin clients of it through `rosty_wa_client`. Setup and operation:
 - **AD-WA1 Crates.** `rosty_wa_proto` is pure (wire types, connect keys, URL rules,
   the audio frame codec, the event log, the call state machine, `WaCallView`).
   `rosty_wa_client` is the HTTP and WebSocket client (rustls with a pure-Rust crypto
-  provider, so it builds for Android without the NDK). `rosty_wa_ui` is the settings
-  widget the four apps share. `services/wa_gateway` is the server. The "binary
-  packages only" rule covers `apps/*`; the gateway also has a `lib` for its tests.
+  provider, so it builds for Android without the NDK). The shared WhatsApp settings screens are in `android/wa`.
+  `services/wa_gateway` is the server (it also has a `lib` for its tests).
 - **Instances and connect keys (AD-WA2).** A linked WhatsApp account is an
   *instance*. Each app's WhatsApp settings screen offers exactly two options: link
   WhatsApp for the first time (creates an instance, shows a QR or pairing code), or
@@ -469,7 +407,7 @@ thin clients of it through `rosty_wa_client`. Setup and operation:
   attributes, `MODE_IN_COMMUNICATION`) hands frames to Rust as base64 strings across
   the strings-only JNI seam, about 2.6 KB seventeen times a second each way. Phone's
   `wa_call.rs` owns the gateway and audio work (one pump task between
-  `rosty_android::wa` and the client's `CallAudio`) but draws nothing itself: the
+  the platform audio code and the client's `CallAudio`) but draws nothing itself: the
   glass In-Call and Incoming screens show a WhatsApp call through `CallSource::WhatsApp`.
   Mute, Speaker (`call_audio_speaker`) and End work; Keypad, Hold, Add, Merge and Swap
   are dimmed with "Not available on WhatsApp calls".

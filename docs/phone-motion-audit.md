@@ -1,5 +1,7 @@
 # Rosty Phone: motion audit (story 11.10)
 
+> Historical (GPUI, retired in E8.6): the signature moments and the reduced-motion table describe the GPUI Phone (`Motion::frame`). The Kotlin equivalents follow `.claude/skills/convx-motion-compose` and respect the system animation scale there.
+
 Reduced motion = Android animation scale 0 (`Window::prefers_reduced_motion`). `Motion::frame`
 settles every spring inside one frame, so spring-driven moments become instant; time-based ones
 use the 120 ms real-time `Fade`. Verified: CARGO (unit tests) and desktop preview; feel is DEVICE.

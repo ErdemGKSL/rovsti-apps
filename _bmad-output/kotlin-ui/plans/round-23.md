@@ -209,3 +209,11 @@ Checks: the gate (docs-only, but `PortInventoryTest` and the source-header test 
 - E8.7 device checklist and sign-off line (`docs/kotlin-ui/acceptance.md`).
 - Whether to delete `.claude/skills/liquid-glass-gpui` (1.6 MB) and drop `stash@{0}` (GPUI layout WIP); both are left
   in place because they are agent configuration / unrecoverable state.
+
+## r23-s5 decisions (docs without GPUI)
+
+- Deleted: `docs/screenshots.md` + `docs/screenshots/baseline` (GPUI headless shot tool), `docs/perf/*` (GPUI frame recorder), `docs/phone-build.md` (gpuiforge build; its "Release key" section moved to `docs/kotlin-ui/toolchain.md`).
+- Rewritten: `CLAUDE.md`, `README.md`, `docs/windows-build.md` (GPUI traps removed), top of `docs/android.md` (setup/build now `scripts/android-setup.sh`, `build-apks.sh`, `check-apk.sh`; eject, GPUI checks and text-field checklist removed).
+- `docs/architecture.md`: "Why GPUI on Android works here", GPUI layer rows and GPUI text-field notes removed; AD-* and WhatsApp sections kept; UI questions point to `docs/kotlin-ui/architecture.md`.
+- Historical one-line note added: `docs/design/layout.md` (Part 1 historical, Part 2 live spec), `docs/phone-motion-audit.md`, `docs/ux-audit.md`, `docs/phone-review-notes.md`, `docs/kotlin-ui/upgrade.md`.
+- Link check: every relative markdown link of every tracked `*.md` resolves (0 broken), including links that pointed at the deleted files; `.claude/skills/liquid-glass-gpui` untouched.

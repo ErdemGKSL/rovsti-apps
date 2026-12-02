@@ -1,5 +1,7 @@
 # UX quality audit (release APK hand-test bugs)
 
+> Historical note: written against the GPUI apps (`apps/*`, `rosty_ui`, `rosty_android`, deleted in E8.6). The bug classes still apply to the Kotlin apps; the file paths do not.
+
 Systematic read-through of the four apps and the shared UI crates for the kind of bug that keeps
 showing up in hand testing: taps leaking through overlays, Back gaps, text input, raw or swallowed
 errors, dead buttons, double taps, stale UI, layout overflow, battery, dead-end permission flows,

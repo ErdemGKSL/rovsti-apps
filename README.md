@@ -1,50 +1,46 @@
 # Rosty apps
 
-A Rust monorepo of Android apps with an iOS-style liquid-glass UI, built on
-[GPUI](https://github.com/zed-industries/zed/tree/main/crates/gpui) through the
-[gpui-fusion](https://github.com/cradiy/gpui-fusion) fork, tuned for Xiaomi
-(MIUI / HyperOS) phones. Everything runs on the device except WhatsApp, which runs on your own gateway
-(`services/wa_gateway`). The gateway holds your WhatsApp session and wakes the phone for
-calls and messages; there are no Rosty-operated servers, no analytics and no accounts.
+Kotlin + Jetpack Compose Android apps with an iOS-style liquid-glass UI, tuned for Xiaomi (MIUI / HyperOS) phones.
+The domain logic is platform-free Rust, reached from Kotlin through one JNI crate (`rosty_ffi`). Everything runs on the
+device except WhatsApp, which runs on your own gateway (`services/wa_gateway`). The gateway holds your WhatsApp session
+and wakes the phone for calls and messages; there are no Rosty-operated servers, no analytics and no accounts.
 
-| App | Crate | What it does |
+| App | Module | What it does |
 | --- | --- | --- |
-| **Rosty Phone** | `apps/phone` | Default dialer: keypad, recents, contacts, favourites, in-call UI |
-| **Rosty Messages** | `apps/messages` | Default SMS app plus WhatsApp (through your gateway) in one inbox |
-| **Rosty Contacts** | `apps/contacts` | Address book: search, favorites, contact cards with call, message and share |
-| **Rosty Stops** | `apps/stops` | "Wake me there": offline GPS arrival alarm for buses, trains and ferries |
+| **Rosty Phone** | `android/phone` | Default dialer: keypad, recents, contacts, favourites, in-call UI |
+| **Rosty Messages** | `android/messages` | Default SMS app plus WhatsApp (through your gateway) in one inbox |
+| **Rosty Contacts** | `android/contacts` | Address book: search, favorites, contact cards with call, message and share |
+| **Rosty Stops** | `android/stops` | "Wake me there": offline GPS arrival alarm for buses, trains and ferries |
 
 ## Layout
 
 ```
-apps/
-  phone/  messages/  contacts/  stops/   one GPUI binary each (src/main.rs + gpuiforge.json)
+android/               Gradle build (Kotlin, Compose)
+  phone/ messages/ contacts/ stops/   the four apps
+  catalog/             component catalog app (screenshots and device checks of the design system)
+  design/ shell/ platform/ people/ wa/ map/   shared modules: glass UI kit, app shell, Android glue, people, WhatsApp, map tiles
+  core-bridge/         Kotlin side of rosty_ffi (Rust.init, RustNative, events)
+  testing/ build-logic/ benchmark/   test helpers, convention plugins, benchmarks
 crates/
-  liquid_glass_kit/   glass material + spring motion (from the liquid-glass-gpui skill)
-  rosty_ui/          shared components: glass tab bar, rows, sections, data dirs
   rosty_core/        platform-free domain types (phone numbers, contacts, messages)
   rosty_geo/         offline geometry and the arrival-alarm state machine
+  rosty_tiles/       map tile fetch and disk cache
   rosty_wa_proto/    platform-free WhatsApp gateway protocol: wire types, connect keys, events
   rosty_wa_client/   HTTP + WebSocket client for the gateway (rustls, builds for Android)
-  rosty_wa_ui/       shared WhatsApp settings screen: link for the first time, or connect with a key
-  rosty_android/     roles, telecom, Xiaomi settings, JNI bridge (+ Kotlin in kotlin/)
+  rosty_app_core/    app-level logic of the four apps, without UI or JNI
+  rosty_ffi/         the JNI crate (cdylib) the Kotlin apps load
 services/
-  wa_gateway/         the WhatsApp gateway: owns the whatsapp-rust sessions (axum + tokio)
-docs/                 architecture, Android build, Xiaomi notes, roadmap
+  wa_gateway/        the WhatsApp gateway: owns the whatsapp-rust sessions (axum + tokio)
+docs/                architecture, Kotlin UI docs, Xiaomi notes, roadmap
+scripts/             build, check and release scripts
 _bmad/  .claude/skills/   BMAD method + project skills
 ```
 
-## Quick start (desktop preview)
-
-Every app runs on Linux for UI work; Android-only features report
-"not available on this platform".
+## Quick start
 
 ```bash
-cargo run -p rosty_phone
-```
-
-```bash
-cargo test --workspace
+cargo test --workspace --profile checks     # Rust domain logic
+bash scripts/kotlin-ui-check.sh             # the full gate: Rust, Gradle release builds, screenshot tests, APK checks
 ```
 
 ## Run the gateway (WhatsApp)
@@ -66,20 +62,23 @@ proxy, example config) and optionally set up FCM push; see
 [docs/whatsapp-gateway.md](docs/whatsapp-gateway.md). Unofficial WhatsApp clients can get
 an account restricted; read the warning there first.
 
-## Android
+## Build the apps
 
-See [docs/android.md](docs/android.md). In short: install the NDK and
-[GPUiForge](https://github.com/cradiy/gpuiforge), then run this from an app directory:
+Release builds only (see [CLAUDE.md](CLAUDE.md)). One-time setup of the Android SDK and NDK, then the APKs:
 
 ```bash
-gpuiforge run android
+bash scripts/android-setup.sh      # SDK, build tools, NDK (idempotent)
+bash scripts/build-apks.sh         # all four apps, or e.g. `build-apks.sh phone`
+bash scripts/check-apk.sh          # application id, versionCode, signer, JNI exports, R8 keeps
 ```
+
+Signing, flavors and the check script: [docs/kotlin-ui/toolchain.md](docs/kotlin-ui/toolchain.md). Architecture:
+[docs/kotlin-ui/architecture.md](docs/kotlin-ui/architecture.md).
 
 ## Agent skills
 
-`.claude/skills/` holds `liquid-glass-gpui` (design system), `rust-best-practices`
-and the BMAD method (`bmad-*`, configured in `_bmad/`). Start planning with
-`/bmad-help`.
+`.claude/skills/` holds `convx-motion-compose` (the Compose UI and motion guide), `rust-best-practices` and the BMAD
+method (`bmad-*`, configured in `_bmad/`). Start planning with `/bmad-help`.
 
 ## Licence
 

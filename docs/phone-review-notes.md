@@ -1,5 +1,7 @@
 # Phone review notes
 
+> Historical note: the file and symbol names (`incall.rs`, `rosty_android`, `GPUI`) are the GPUI Phone of commit db693ea, deleted in E8.6. Kept for the reasoning behind each left-alone item.
+
 Follow-up to the independent review of Rosty Phone (commit db693ea). Items that were fixed
 are covered by tests and commits; this file records what was deliberately left alone.
 

@@ -1,5 +1,7 @@
 # In-place upgrade from the GPUI apps (E8.4)
 
+> Since E8.6 the GPUI sources named in the "Golden source" column (`apps/<app>`, `crates/rosty_android/kotlin`) no longer exist in the tree; the golden JSON files are the record, and a deliberate change is a reasoned line in them.
+
 The Kotlin apps are **updates** of the installed GPUI apps, not new installs: same `applicationId`, same release key, a
 higher `versionCode`. Android then keeps the private storage, the granted permissions, the default-app roles and the
 per-channel notification settings. This page says what the tests pin, how to install the update, what to check on the
@@ -25,8 +27,8 @@ The `*ManifestTest`s keep the finer detail (intent filters, permissions); the `*
 people provider authority (Contacts).
 
 The golden is **generated once** from the GPUI sources by `python3 scripts/gen-upgrade-golden.py`; the hand-written keys
-(`dataFiles`, `roleComponents`, `providers`, `renamed`, `dropped*`) are preserved on a re-run. After E8.6 removes the GPUI
-sources the files are plain data and the script is history. A deliberate change is a line with a reason in the JSON,
+(`dataFiles`, `roleComponents`, `providers`, `renamed`, `dropped*`) are preserved on a re-run. E8.6 removed the GPUI
+sources: the files are now plain data and the script is history. A deliberate change is a line with a reason in the JSON,
 never an edited expectation in the test.
 
 ## Installing the update (release-signed)
@@ -64,8 +66,7 @@ release install. The rollback is therefore:
 
 1. Back up first: `adb shell run-as` is not available for release builds, so copy what matters in the app (export
    contacts as vCard, export the WhatsApp connect key, note the settings) before the first update.
-2. Uninstall the Kotlin app, install the GPUI APK from `scripts/legacy/` (`build-gpui-apks.sh`; the GPUI source stays on
-   the branch until E8.6), then restore the data by hand. The roles (default phone and SMS app) and the permissions must be
+2. Uninstall the Kotlin app, install a GPUI APK built from the pre-E8.6 tag (`scripts/legacy/build-gpui-apks.sh` there; the GPUI source and script were deleted in E8.6, so check out the last pre-E8.6 commit and build it there), then restore the data by hand. The roles (default phone and SMS app) and the permissions must be
    granted again.
 3. Alternatively build the Kotlin app with a higher `versionCode` and fix forward: this is the normal route, because the
    data files are read by both generations (the migration tests prove it) and a newer build never needs the old one.

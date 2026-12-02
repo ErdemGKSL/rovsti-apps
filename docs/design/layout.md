@@ -1,14 +1,16 @@
 # Layout system
 
+> **Status.** Part 1 (the audit and the owner complaints X1-X10, M1-M2) is historical: it describes the retired GPUI screens, and `rosty_ui` names in it are the old implementation. Part 2 (spacing, safe area, sheets, anatomy) is the spec the Kotlin `:design` module implements; see [kotlin-ui/architecture.md](../kotlin-ui/architecture.md).
+
 One shared layout system for Phone, Messages, Contacts and Stops. Part 1 audits the
 current screens. Part 2 is the spec that `rosty_ui` implements (`layout` tokens and
 geometry, `PageHeader`, `ListRow`, `AvatarStack`, `FilterChipRow`, `SectionHeader`,
 `EmptyState`, one bottom-inset function). All numbers are dp (1 dp = 2 px in the
 412 x 915 dp headless shots).
 
-Screens are cited by PNG name. Shots live in `target/shots/<app>/` (see
-[../screenshots.md](../screenshots.md)); the committed contact sheets are
-`docs/screenshots/baseline/{messages,phone,stops,contacts}.png`. The owner's device
+Screens are cited by PNG name from the retired GPUI headless shots (the shot tool and the committed contact sheets were
+deleted in E8.6). The Kotlin apps' reference screenshots are the Roborazzi goldens under `android/<module>/screenshots/`.
+The owner's device
 shot of the Messages inbox is called "device shot" below (`054d28c4-image.jpg`, dark,
 Xiaomi, gesture navigation).
 
@@ -532,7 +534,7 @@ its fill is at least 4.5:1 in both themes (2.12).
 | Contacts (all screens) | Left to the Contacts per-app unit | |
 | Stops (all screens) | Left to the Stops per-app unit | |
 
-All four `docs/screenshots/baseline/*.png` were re-rendered after the colour-pipeline fix.
+The GPUI baseline contact sheets (since deleted) were re-rendered after the colour-pipeline fix.
 `messages.png` shows the Messages inbox on the system; Phone, Contacts and Stops are still
 the per-app "before" layouts, now with correct colours. Verified in the final shots: the
 Status row's title starts at 76 dp like every other row, chips sit on one scrolling row, the

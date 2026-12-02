@@ -1,18 +1,14 @@
 # Rosty apps: agent notes
 
-- Rust monorepo of Android apps (Phone, Messages, Stops) with Kotlin/Compose UIs. Read
-  `docs/architecture.md` before changing crate boundaries.
-- **No GPUI.** The GPUI apps and crates were deleted (r23-s2); `crates/rosty_app_core/tests/no_gpui.rs` fails if
-  any `gpui*` package, `gpui-fusion` or `apps/*` returns. The UI is Kotlin under `android/`.
+- Kotlin + Jetpack Compose UI under `android/`, domain logic in Rust crates reached through `rosty_ffi` (the only JNI
+  crate). Four apps: Phone, Messages, Contacts, Stops. Read `docs/architecture.md` before changing crate boundaries.
 - UI follows `.claude/skills/convx-motion-compose` (read its SKILL.md before UI work) and
   `docs/kotlin-ui/architecture.md`. Layout, spacing, safe area and component anatomy: `docs/design/layout.md`.
 - Screenshot review: when the code follows Convx, blur, smear and glass-tint nuances are expected, not bugs. Do
   not open fix rounds for them. Review layout instead: fit or overflow, clipping, unwanted wraps, alignment, safe area.
 - Rust style follows `.claude/skills/rust-best-practices`.
-- Keep domain logic in platform-free crates (`rosty_core`, `rosty_geo`) with unit
-  tests. GPUI and JNI code stay thin.
-- `rosty_android` was deleted in r23-s3; Android platform glue is Kotlin (`android/platform`), JNI is `rosty_ffi` only.
-- Apps are GPUiForge binary packages: `src/main.rs`, no `[lib]`, no `[[bin]]`.
+- Keep domain logic in platform-free crates (`rosty_core`, `rosty_geo`) with unit tests. JNI code (`rosty_ffi`) stays
+  thin; Android platform glue is Kotlin (`android/platform`).
 - Everything is local except WhatsApp, which runs on the user's gateway
   (`services/wa_gateway`). Apps reach it only through `rosty_wa_client`. A
   linked WhatsApp instance is shared by apps via a connect key (link once in any app,
@@ -32,16 +28,16 @@
   `RustNative` before it (start-up `UnsatisfiedLinkError`); (c) text fields use `imeOverlapPadding`, never `imePadding` or
   `windowInsetsPadding(WindowInsets.ime)` (the HyperOS phone resizes the window too); (d) release builds use R8, so any class
   reached by name (JNI, reflection, manifest meta-data) needs a keep rule, checked with dexdump in `scripts/check-apk.sh`.
-  The only JNI crate the apps use is `rosty_ffi`.
 
 Checks before you finish:
 
 ```
+bash scripts/kotlin-ui-check.sh
 cargo fmt --all && cargo clippy --workspace --all-targets --profile checks && cargo test --workspace --profile checks
 cargo check --release -p rosty_ffi --target aarch64-linux-android
 ```
 
-`scripts/kotlin-ui-check.sh` is the full gate and runs **release builds only** (host Rust uses `--profile checks`, Gradle
+`scripts/kotlin-ui-check.sh` is the full gate (it runs the cargo lines too) and runs **release builds only** (host Rust uses `--profile checks`, Gradle
 uses the `*Release*` tasks). Never build debug (Rust or APK): every cargo command takes `--profile checks` or `--release`.
 Never `cargo clean`, never delete `target/` itself. `target/debug` may always be deleted. If disk is low delete
 `target/debug`, then `target/checks` or one module's `android/<module>/build`, never all of them.

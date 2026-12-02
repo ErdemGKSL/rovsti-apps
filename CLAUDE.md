@@ -1,17 +1,11 @@
 # Rosty apps: agent notes
 
-- Rust monorepo of Android apps (Phone, Messages, Stops) on **gpui-fusion**. Read
+- Rust monorepo of Android apps (Phone, Messages, Stops) with Kotlin/Compose UIs. Read
   `docs/architecture.md` before changing crate boundaries.
-- **One GPUI source.** Every `gpui*` dependency comes from the gpui-fusion rev pinned
-  in the root `Cargo.toml` `[workspace.dependencies]`. Bump them together and keep
-  `[patch.crates-io]` in sync with gpui-fusion's root manifest at that rev. Never
-  add `gpui` from crates.io or zed-industries.
-- Never invent GPUI APIs. The fork moves fast, so grep its source at the pinned rev
-  (`~/.cargo/git/checkouts/gpui-fusion-*/d6c8412/crates/gpui`).
-- UI follows `.claude/skills/liquid-glass-gpui` (read its SKILL.md before UI work). Layout, spacing, safe area and
-  component anatomy: `docs/design/layout.md`.
-  Product choices are set in `crates/rosty_ui/src/lib.rs`
-  (`ANIMATED_RESIZE = false`, `FOLLOW_SYSTEM_THEME = true`).
+- **No GPUI.** The GPUI apps and crates were deleted (r23-s2); `crates/rosty_app_core/tests/no_gpui.rs` fails if
+  any `gpui*` package, `gpui-fusion` or `apps/*` returns. The UI is Kotlin under `android/`.
+- UI follows `.claude/skills/convx-motion-compose` (read its SKILL.md before UI work) and
+  `docs/kotlin-ui/architecture.md`. Layout, spacing, safe area and component anatomy: `docs/design/layout.md`.
 - Screenshot review: when the code follows Convx, blur, smear and glass-tint nuances are expected, not bugs. Do
   not open fix rounds for them. Review layout instead: fit or overflow, clipping, unwanted wraps, alignment, safe area.
 - Rust style follows `.claude/skills/rust-best-practices`.
@@ -33,9 +27,6 @@
 - Licence: GPL-3.0-or-later (`LICENSE`). Ported code keeps its upstream header and adds `Ported from Convx
   (https://github.com/cosmictaserdev-creator/Convx), GPL-3.0, <path>` (or the glisse line); list new sources in
   `android/THIRD_PARTY_NOTICES.md`.
-
-- The GPUI apps (`apps/*`) are retired: the Kotlin apps under `android/` are the product. Never fix, extend or
-  build `apps/*`; if they stop compiling, run Rust checks on the other packages (the close gate's package set).
 
 - Kotlin UI rules (`android/`, `docs/kotlin-ui/architecture.md`): (a) every pushed page has the standard top-left glass
   back button and the tab bar never collapses into a lone gear; (b) every Rust call waits for `Rust.init`, never call

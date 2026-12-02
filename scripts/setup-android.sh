@@ -21,12 +21,6 @@ fi
 echo "Installing platform 36, build tools and $NDK_PACKAGE into $SDK"
 "$SDKMANAGER" "platforms;android-36" "build-tools;36.0.0" "platform-tools" "$NDK_PACKAGE"
 
-if ! command -v gpuiforge >/dev/null; then
-  SRC="${GPUIFORGE_SRC:-$HOME/src/gpuiforge}"
-  [[ -d "$SRC" ]] || git clone https://github.com/cradiy/gpuiforge "$SRC"
-  cargo install --path "$SRC"
-fi
-
 cat <<MSG
 
 Done. Add to your shell profile:

@@ -10,8 +10,7 @@ cd "$ROOT"
 # shellcheck source=android-env.sh
 source scripts/android-env.sh
 
-# Rust crates the Kotlin apps use. The deprecated GPUI crates (apps/*, rosty_ui,
-# rosty_wa_ui, liquid_glass_kit) are deliberately excluded.
+# Rust crates the Kotlin apps use (the GPUI apps and crates are deleted).
 RUST_PKGS=(-p rosty_core -p rosty_app_core -p rosty_geo -p rosty_tiles -p rosty_wa_proto -p rosty_wa_client -p rosty_android -p rosty_ffi)
 
 step() {

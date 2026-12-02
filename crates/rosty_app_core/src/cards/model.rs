@@ -108,15 +108,18 @@ impl Palette {
 pub(crate) const SOFT_INK_ALPHA_LIGHT: f32 = 0.86;
 pub(crate) const SOFT_INK_ALPHA_DARK: f32 = 0.78;
 
+#[cfg(test)]
 fn hex(c: &str) -> [f32; 3] {
     let v = |i: usize| f32::from(u8::from_str_radix(&c[i..i + 2], 16).unwrap_or(0));
     [v(1), v(3), v(5)]
 }
 
+#[cfg(test)]
 fn mix(a: [f32; 3], b: [f32; 3], t: f32) -> [f32; 3] {
     [0, 1, 2].map(|i| a[i] * (1.0 - t) + b[i] * t)
 }
 
+#[cfg(test)]
 fn luminance(c: [f32; 3]) -> f32 {
     let f = |v: f32| {
         let v = v / 255.0;
@@ -129,6 +132,7 @@ fn luminance(c: [f32; 3]) -> f32 {
     0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2])
 }
 
+#[cfg(test)]
 impl Palette {
     /// The lowest WCAG contrast of the secondary ink over the glass panel, over every background stop and blob the
     /// panel can sit on (the panel tint and ink values mirror `card.rs`).

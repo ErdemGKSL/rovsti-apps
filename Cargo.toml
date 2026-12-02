@@ -1,7 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["apps/*", "crates/*", "services/*"]
-default-members = ["apps/*", "crates/*", "services/*"]
+members = ["crates/*", "services/*"]
 
 [workspace.package]
 edition = "2024"
@@ -19,31 +18,17 @@ dbg_macro = "warn"
 todo = "warn"
 unwrap_used = "warn"
 
-# One GPUI source per build: every gpui crate comes from the same gpui-fusion
-# revision. d6c8412 (2026-10-25) ships the gpui_android backend and the
-# gpui_icons Lucide set; liquid_glass_kit was verified on cc05989 and its
-# shader test passes here. Bump all of them together.
 [workspace.dependencies]
-gpui = { git = "https://github.com/cradiy/gpui-fusion", rev = "d6c84124af8775db003b17c6393c3e38e1097ac5", default-features = false }
-gpui_effects = { git = "https://github.com/cradiy/gpui-fusion", rev = "d6c84124af8775db003b17c6393c3e38e1097ac5" }
-gpui_platform = { git = "https://github.com/cradiy/gpui-fusion", rev = "d6c84124af8775db003b17c6393c3e38e1097ac5", features = ["wayland"] }
-gpui_android = { git = "https://github.com/cradiy/gpui-fusion", rev = "d6c84124af8775db003b17c6393c3e38e1097ac5" }
-gpui_icons = { git = "https://github.com/cradiy/gpui-fusion", rev = "d6c84124af8775db003b17c6393c3e38e1097ac5", default-features = false, features = ["lucide-common", "lucide-connectivity", "lucide-editing", "lucide-media", "lucide-misc"] }
-gpui_wgpu = { git = "https://github.com/cradiy/gpui-fusion", rev = "d6c84124af8775db003b17c6393c3e38e1097ac5" }
 
-liquid_glass_kit = { path = "crates/liquid_glass_kit" }
 rosty_app_core = { path = "crates/rosty_app_core" }
 rosty_core = { path = "crates/rosty_core" }
 rosty_ffi = { path = "crates/rosty_ffi" }
-rosty_ui = { path = "crates/rosty_ui" }
 rosty_android = { path = "crates/rosty_android" }
 rosty_geo = { path = "crates/rosty_geo" }
 rosty_tiles = { path = "crates/rosty_tiles" }
 rosty_wa_proto = { path = "crates/rosty_wa_proto" }
 rosty_wa_client = { path = "crates/rosty_wa_client" }
-rosty_wa_ui = { path = "crates/rosty_wa_ui" }
 
-anyhow = "1"
 thiserror = "2"
 log = "0.4"
 serde = { version = "1", features = ["derive"] }
@@ -75,24 +60,14 @@ async-channel = "2"
 getrandom = "0.3"
 env_logger = "0.11"
 toml = "0.9"
-naga = { version = "30", features = ["wgsl-in"] }
 # GTFS import: pure-Rust inflate. zip 2.6.1's `deflate-flate2` forgets to enable its
 # optional flate2 dependency, hence the explicit `flate2` feature; our own flate2
 # dependency supplies the default rust_backend (no C zlib on Android).
 zip = { version = "2.6", default-features = false, features = ["deflate-flate2", "flate2"] }
 flate2 = "1.1"
 
-# gpui-fusion patches some crates.io dependencies. `[patch]` in a dependency is
-# ignored, so the consuming workspace must repeat these lines (keep in sync
-# with gpui-fusion's root Cargo.toml at the pinned revision).
-[patch.crates-io]
-async-process = { git = "https://github.com/zed-industries/async-process.git", rev = "0b6d6713570af61806e1e5cb40e0f757cb93fd9d" }
-async-task = { git = "https://github.com/smol-rs/async-task.git", rev = "b4486cd71e4e94fbda54ce6302444de14f4d190e" }
-windows-capture = { git = "https://github.com/zed-industries/windows-capture.git", rev = "f0d6c1b6691db75461b732f6d5ff56eed002eeb9" }
-calloop = { git = "https://github.com/zed-industries/calloop" }
-
 [profile.dev]
-# gpui debug builds are huge; keep dependency debuginfo light.
+# Keep dependency debuginfo light.
 debug = "line-tables-only"
 
 [profile.dev.package."*"]
@@ -100,8 +75,8 @@ opt-level = 1
 
 [profile.release]
 # Small binary first, hot paths stay fast (see the per-package overrides).
-# panic stays "unwind": gpui_android's JNI bridge catches panics with
-# catch_unwind and reports them to Java instead of killing the process.
+# panic stays "unwind": rosty_ffi's own catch_unwind guard (src/guard.rs) turns a panic
+# into an error envelope for Kotlin instead of killing the process.
 # "z" (min-sized-rust): librosty_ffi arm64 9.9 MB vs 11.4 MB at "s"; the 5 000-contact
 # search bench stays under 1 ms p95 (budget 5 ms). Nightly build-std and
 # -Zlocation-detail=none saved only 0.4 MB more, so the build stays on stable.
@@ -123,42 +98,15 @@ incremental = false
 strip = false
 debug = false
 
-# Rendering, layout and our own per-frame code keep full optimisation.
-[profile.release.package.gpui]
-opt-level = 3
-[profile.release.package.gpui_wgpu]
-opt-level = 3
-[profile.release.package.gpui_android]
-opt-level = 3
-[profile.release.package.liquid_glass_kit]
-opt-level = 3
-[profile.release.package.rosty_ui]
-opt-level = 3
+# Our own hot code keeps full optimisation.
 [profile.release.package.rosty_core]
 opt-level = 3
-# The app's own per-frame code (building the element tree every frame).
-[profile.release.package.rosty_phone]
-opt-level = 3
-# Layout and text run on every frame that changes: taffy lays the tree out,
-# cosmic-text shapes strings the line cache has not seen (a list scrolling in
-# new rows), swash and zeno rasterise new glyphs, tiny-skia rasterises icons on
-# first use. Measured on the desktop harness (docs/perf/glass-and-profile.md):
-# 4 to 9% less scene-build time than leaving them at `s`.
-[profile.release.package.taffy]
-opt-level = 3
-[profile.release.package.cosmic-text]
-opt-level = 3
+# Card Studio rendering: takumi shapes text with harfrust and rasterises with tiny-skia.
 [profile.release.package.harfrust]
-opt-level = 3
-[profile.release.package.rustybuzz]
-opt-level = 3
-[profile.release.package.swash]
-opt-level = 3
-[profile.release.package.zeno]
 opt-level = 3
 [profile.release.package.tiny-skia]
 opt-level = 3
-# Card Studio (X.2): Takumi renders 40 frames of a one-shot GIF; at "z" a 720 px frame took 180 ms and the GIF encode
+# Card Studio rendering (X.2): Takumi (with harfrust shaping and tiny-skia) renders 40 frames of a one-shot GIF; at "z" a 720 px frame took 180 ms and the GIF encode
 # 3.7 s, so the renderer and the GIF encoder run at full speed (sizes are in round-17.md "Measurements").
 [profile.release.package.takumi]
 opt-level = 3

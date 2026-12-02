@@ -5,10 +5,8 @@
 
 pub mod audio;
 pub mod avatar;
-/// Swipe-to-reply and double-tap gesture math for chat bubbles.
 pub mod birthday_reminder;
 pub mod blocklist;
-pub mod bubble_gesture;
 pub mod call;
 pub mod call_log;
 pub mod call_log_query;
@@ -67,7 +65,6 @@ pub mod date_detect;
 pub mod date_jump;
 pub mod dial;
 pub mod forward;
-pub mod gesture;
 pub mod global_search;
 /// Group utilities: SMS and email recipients, .vcf file name.
 pub mod group_tools;
@@ -77,7 +74,6 @@ pub mod inbox;
 pub mod inbox_bulk;
 /// Inbox filter chips: matching, counts, visibility and labels.
 pub mod inbox_filter;
-pub mod keypad_layout;
 /// OpenStreetMap links and share text for locations.
 pub mod location_link;
 pub mod lru;
@@ -93,7 +89,6 @@ pub mod notify;
 pub mod number_format;
 pub mod otp;
 pub mod pending_delete;
-pub mod perf;
 pub mod phone_number;
 pub mod quick_replies;
 pub mod recents;
@@ -114,13 +109,8 @@ pub mod speed_dial;
 pub mod starred;
 pub mod t9;
 pub mod text_detect;
-pub mod text_edit;
 /// Chat text size setting.
 pub mod text_scale;
-/// Touch rules of the text field: tap outcome, edit-menu items and placement, handles, drag.
-pub mod text_touch;
-/// Scroll, caret blink and password-mask index maths for the text field view.
-pub mod text_view;
 pub mod thread;
 /// Local pinned, archived and unread marks for SMS threads.
 pub mod thread_marks;
@@ -138,7 +128,6 @@ pub mod wa_group;
 pub mod wa_identity;
 pub mod wa_rich;
 pub mod wire;
-pub mod zoom;
 
 pub use contact::{Contact, ContactId};
 pub use phone_number::{PhoneNumber, PhoneNumberError};

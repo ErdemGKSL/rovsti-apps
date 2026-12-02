@@ -355,9 +355,11 @@ Kotlin (dev.rosty.core.RustNative)                          Rust (rosty_ffi)
 | `wa.avatars`, `wa.names` | `rosty_wa_ui::{avatar_book, names}` logic moved to `rosty_app_core::wa_link` (E2.4): which profile picture to fetch when, 429 back-off, on-disk naming and pruning; "contact name, then WhatsApp name, then number" | Messages, Phone, Contacts |
 | `headless(kind, json)` | `rosty_app_core::{messages,stops}::headless` | cold paths |
 
-Not exposed (the Kotlin UI does not need them; the platform does the job): `text_edit`, `text_touch`,
-`text_view`, `keypad_layout`, `gesture`, `bubble_gesture`, `zoom`, `perf`, `small_text`, `text_scale`. They stay
-for the GPUI apps until E8 and are then deleted or kept only if another crate uses them.
+Not exposed (the Kotlin UI does not need them; the platform does the job): `small_text`, `text_scale`. They stay
+because Rust code still uses them: `small_text` is a field type of `scene`, `call`, `call_log` and `setup`, and
+`text_scale` (`ChatTextSize`) is a field of `rosty_app_core::messages::prefs`, so it is part of `messages-prefs.json`.
+The GPUI-only modules `text_edit`, `text_touch`, `text_view`, `keypad_layout`, `gesture`, `bubble_gesture`, `zoom` and
+`perf` were deleted in r23-s4 (the platform text field, keypad, gestures and zoom replace them).
 
 ### 6.7 Building the library in Gradle
 
